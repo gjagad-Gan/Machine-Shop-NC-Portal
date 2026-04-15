@@ -1,0 +1,337 @@
+const express = require('express');
+const cors    = require('cors');
+const path    = require('path');
+require('dotenv').config();
+
+const { pool, initDB } = require('./db');
+
+const app  = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ─────────────────────────────────────────────────────────
+// MACHINES
+// ─────────────────────────────────────────────────────────
+app.get('/api/machines', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM machines ORDER BY machine_type, machine_no');
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/machines', async (req, res) => {
+  const { machine_no, machine_name, machine_type, location } = req.body;
+  if (!machine_no || !machine_type)
+    return res.status(400).json({ error: 'Machine No. and Type are required' });
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO machines (machine_no, machine_name, machine_type, location) VALUES ($1,$2,$3,$4) RETURNING *',
+      [machine_no.trim().toUpperCase(), machine_name, machine_type, location]
+    );
+    res.json(rows[0]);
+  } catch (e) {
+    if (e.code === '23505') res.status(400).json({ error: 'Machine number already exists' });
+    else res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/machines/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM machines WHERE id=$1', [req.params.id]);
+    res.json({ success: true });
+  } catch (e) {
+    if (e.code === '23503') res.status(400).json({ error: 'Cannot delete — machine is assigned to operations' });
+    else res.status(500).json({ error: e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// PRODUCTS
+// ─────────────────────────────────────────────────────────
+app.get('/api/products', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM products ORDER BY part_name');
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/products', async (req, res) => {
+  const { part_name, drawing_no, customer, material } = req.body;
+  if (!part_name || !drawing_no)
+    return res.status(400).json({ error: 'Part Name and Drawing No. are required' });
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO products (part_name, drawing_no, customer, material) VALUES ($1,$2,$3,$4) RETURNING *',
+      [part_name.trim(), drawing_no.trim(), customer, material]
+    );
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/products/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM products WHERE id=$1', [req.params.id]);
+    res.json({ success: true });
+  } catch (e) {
+    if (e.code === '23503') res.status(400).json({ error: 'Cannot delete — product has operations or NC records' });
+    else res.status(500).json({ error: e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// OPERATIONS
+// ─────────────────────────────────────────────────────────
+app.get('/api/operations', async (req, res) => {
+  const where = req.query.product_id ? 'WHERE o.product_id=$1' : '';
+  const params = req.query.product_id ? [req.query.product_id] : [];
+  try {
+    const { rows } = await pool.query(`
+      SELECT o.*,
+             p.part_name, p.drawing_no,
+             m.machine_no, m.machine_name, m.machine_type, m.location
+      FROM   operations o
+      JOIN   products  p ON o.product_id = p.id
+      JOIN   machines  m ON o.machine_id  = m.id
+      ${where}
+      ORDER  BY p.part_name, o.op_no
+    `, params);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/operations', async (req, res) => {
+  const { product_id, op_no, op_name, machine_id, setup_time, cycle_time } = req.body;
+  if (!product_id || !op_no || !op_name || !machine_id)
+    return res.status(400).json({ error: 'Product, Op No., Name and Machine are required' });
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO operations (product_id,op_no,op_name,machine_id,setup_time,cycle_time) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
+      [product_id, op_no, op_name.trim(), machine_id, setup_time || null, cycle_time || null]
+    );
+    res.json(rows[0]);
+  } catch (e) {
+    if (e.code === '23505') res.status(400).json({ error: 'This operation number already exists for this part' });
+    else res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/operations/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM operations WHERE id=$1', [req.params.id]);
+    res.json({ success: true });
+  } catch (e) {
+    if (e.code === '23503') res.status(400).json({ error: 'Cannot delete — operation has NC records' });
+    else res.status(500).json({ error: e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────
+// REJECTION REASONS
+// ─────────────────────────────────────────────────────────
+app.get('/api/rejection-reasons', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM rejection_reasons ORDER BY category, name');
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/rejection-reasons', async (req, res) => {
+  const { code, name, category, applicable_machine } = req.body;
+  if (!code || !name || !category)
+    return res.status(400).json({ error: 'Code, Reason and Category are required' });
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO rejection_reasons (code, name, category, applicable_machine) VALUES ($1,$2,$3,$4) RETURNING *',
+      [code.trim().toUpperCase(), name.trim(), category, applicable_machine || 'All']
+    );
+    res.json(rows[0]);
+  } catch (e) {
+    if (e.code === '23505') res.status(400).json({ error: 'Reason code already exists' });
+    else res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/rejection-reasons/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM rejection_reasons WHERE id=$1', [req.params.id]);
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ─────────────────────────────────────────────────────────
+// NC RECORDS
+// ─────────────────────────────────────────────────────────
+app.get('/api/ncrs', async (req, res) => {
+  const { from, to, status, machine_type, product_id, op_no } = req.query;
+  const conditions = [], params = [];
+  let i = 1;
+  if (from)         { conditions.push(`n.date >= $${i++}`);       params.push(from); }
+  if (to)           { conditions.push(`n.date <= $${i++}`);       params.push(to); }
+  if (status)       { conditions.push(`n.status = $${i++}`);      params.push(status); }
+  if (product_id)   { conditions.push(`n.product_id = $${i++}`);  params.push(product_id); }
+  if (machine_type) { conditions.push(`m.machine_type = $${i++}`); params.push(machine_type); }
+  if (op_no)        { conditions.push(`o.op_no = $${i++}`);       params.push(op_no); }
+
+  try {
+    const { rows } = await pool.query(`
+      SELECT n.*,
+             p.part_name, p.drawing_no,
+             o.op_no, o.op_name,
+             m.machine_no, m.machine_name, m.machine_type,
+             CASE WHEN m.machine_type='Outsourcing' THEN 'Outsourcing' ELSE 'In-House' END AS source_type,
+             CURRENT_DATE - n.date::date AS days_open
+      FROM   nc_records n
+      LEFT JOIN products   p ON n.product_id   = p.id
+      LEFT JOIN operations o ON n.operation_id = o.id
+      LEFT JOIN machines   m ON o.machine_id   = m.id
+      ${conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''}
+      ORDER  BY n.date DESC, n.id DESC
+    `, params);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/ncrs/:id', async (req, res) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT n.*,
+             p.part_name, p.drawing_no,
+             o.op_no, o.op_name,
+             m.machine_no, m.machine_name, m.machine_type,
+             CASE WHEN m.machine_type='Outsourcing' THEN 'Outsourcing' ELSE 'In-House' END AS source_type,
+             CURRENT_DATE - n.date::date AS days_open
+      FROM nc_records n
+      LEFT JOIN products   p ON n.product_id   = p.id
+      LEFT JOIN operations o ON n.operation_id = o.id
+      LEFT JOIN machines   m ON o.machine_id   = m.id
+      WHERE n.id=$1
+    `, [req.params.id]);
+    if (!rows.length) return res.status(404).json({ error: 'NC not found' });
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/ncrs', async (req, res) => {
+  const { date, product_id, operation_id, customer, total_qty, nc_qty, nc_pct,
+          reasons, notes, raiser, department, email, followup_days } = req.body;
+  if (!date || !product_id || !operation_id || !total_qty || nc_qty === undefined || !raiser)
+    return res.status(400).json({ error: 'Date, Part, Operation, Quantities and Raiser are required' });
+  try {
+    const year = new Date().getFullYear();
+    const { rows: cnt } = await pool.query(
+      `SELECT COUNT(*) FROM nc_records WHERE nc_number LIKE $1`, [`NC-${year}-%`]
+    );
+    const nc_number = `NC-${year}-${String(parseInt(cnt[0].count) + 1).padStart(3, '0')}`;
+    const { rows } = await pool.query(`
+      INSERT INTO nc_records
+        (nc_number,date,product_id,operation_id,customer,total_qty,nc_qty,nc_pct,
+         reasons,notes,raiser,department,email,followup_days)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *
+    `, [nc_number, date, product_id, operation_id, customer, total_qty, nc_qty,
+        nc_pct, JSON.stringify(reasons || []), notes, raiser, department, email, followup_days || 7]);
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.put('/api/ncrs/:id/approve', async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `UPDATE nc_records SET status='QC Approved',stage=2,approved_at=NOW() WHERE id=$1 RETURNING *`,
+      [req.params.id]
+    );
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.put('/api/ncrs/:id/assign', async (req, res) => {
+  const { corrective_action } = req.body;
+  if (!corrective_action) return res.status(400).json({ error: 'Corrective action text is required' });
+  try {
+    const { rows } = await pool.query(
+      `UPDATE nc_records SET status='Action Assigned',stage=3,corrective_action=$1,assigned_at=NOW() WHERE id=$2 RETURNING *`,
+      [corrective_action, req.params.id]
+    );
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.put('/api/ncrs/:id/close', async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `UPDATE nc_records SET status='Closed',stage=4,closed_at=NOW() WHERE id=$1 RETURNING *`,
+      [req.params.id]
+    );
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ─────────────────────────────────────────────────────────
+// DASHBOARD SUMMARY (single endpoint for charts)
+// ─────────────────────────────────────────────────────────
+app.get('/api/dashboard', async (req, res) => {
+  const { from, to } = req.query;
+  const params = [], conds = [];
+  if (from) { conds.push(`n.date >= $${params.length+1}`); params.push(from); }
+  if (to)   { conds.push(`n.date <= $${params.length+1}`); params.push(to); }
+  const w = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+  try {
+    const [kpis, byPart, byCause, byMachine, trend] = await Promise.all([
+      pool.query(`
+        SELECT COUNT(*) AS total,
+               ROUND(AVG(nc_pct),1) AS avg_pct,
+               SUM(CASE WHEN nc_pct>10 THEN 1 ELSE 0 END) AS high_pct,
+               SUM(CASE WHEN stage<4 THEN 1 ELSE 0 END) AS open_count,
+               SUM(CASE WHEN m.machine_type='Outsourcing' THEN 1 ELSE 0 END) AS outsource_count
+        FROM nc_records n
+        LEFT JOIN operations o ON n.operation_id=o.id
+        LEFT JOIN machines m ON o.machine_id=m.id
+        ${w}
+      `, params),
+      pool.query(`
+        SELECT p.part_name, ROUND(AVG(n.nc_pct),1) AS avg_pct, COUNT(*) AS cnt
+        FROM nc_records n JOIN products p ON n.product_id=p.id
+        ${w} GROUP BY p.part_name ORDER BY avg_pct DESC LIMIT 10
+      `, params),
+      pool.query(`
+        SELECT reason, COUNT(*) AS cnt
+        FROM nc_records n, jsonb_array_elements_text(n.reasons) AS reason
+        ${w} GROUP BY reason ORDER BY cnt DESC
+      `, params),
+      pool.query(`
+        SELECT m.machine_type, COUNT(*) AS cnt, ROUND(AVG(n.nc_pct),1) AS avg_pct
+        FROM nc_records n
+        JOIN operations o ON n.operation_id=o.id
+        JOIN machines m ON o.machine_id=m.id
+        ${w} GROUP BY m.machine_type ORDER BY cnt DESC
+      `, params),
+      pool.query(`
+        SELECT TO_CHAR(date,'YYYY-MM') AS month, COUNT(*) AS cnt
+        FROM nc_records n ${w}
+        GROUP BY month ORDER BY month DESC LIMIT 12
+      `, params),
+    ]);
+    res.json({
+      kpis: kpis.rows[0],
+      byPart: byPart.rows,
+      byCause: byCause.rows,
+      byMachine: byMachine.rows,
+      trend: trend.rows.reverse(),
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Health check
+app.get('/api/health', (req, res) => res.json({ status: 'ok', time: new Date() }));
+
+// Serve frontend for all other routes
+app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+
+// ─────────────────────────────────────────────────────────
+// START
+// ─────────────────────────────────────────────────────────
+initDB()
+  .then(() => app.listen(PORT, () => console.log(`🚀 ISC NC Portal → http://localhost:${PORT}`)))
+  .catch(err => { console.error('DB init failed:', err); process.exit(1); });
