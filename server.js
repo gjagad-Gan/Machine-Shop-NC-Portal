@@ -1,28 +1,77 @@
 const express = require('express');
 const cors    = require('cors');
 const path    = require('path');
+const bcrypt  = require('bcryptjs');
+const jwt     = require('jsonwebtoken');
 require('dotenv').config();
 
 const { pool, initDB } = require('./db');
 
-const app  = express();
-const PORT = process.env.PORT || 3000;
+const app        = express();
+const PORT       = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'isc-nc-dev-secret-2024';
 
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ─────────────────────────────────────────────────────────
+// AUTH MIDDLEWARE
+// ─────────────────────────────────────────────────────────
+function authenticate(req, res, next) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer '))
+    return res.status(401).json({ error: 'Authentication required' });
+  try {
+    req.user = jwt.verify(header.slice(7), JWT_SECRET);
+    next();
+  } catch {
+    res.status(401).json({ error: 'Session expired — please sign in again' });
+  }
+}
+
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role))
+      return res.status(403).json({ error: `Access denied. Required role: ${roles.join(' or ')}` });
+    next();
+  };
+}
+
+// ─────────────────────────────────────────────────────────
+// AUTH ENDPOINTS (public)
+// ─────────────────────────────────────────────────────────
+app.post('/api/login', async (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password)
+    return res.status(400).json({ error: 'Username and password required' });
+  try {
+    const { rows } = await pool.query('SELECT * FROM users WHERE username = $1', [username.trim().toLowerCase()]);
+    if (!rows.length || !bcrypt.compareSync(password, rows[0].password_hash))
+      return res.status(401).json({ error: 'Invalid username or password' });
+    const u = rows[0];
+    const token = jwt.sign(
+      { id: u.id, username: u.username, role: u.role, full_name: u.full_name },
+      JWT_SECRET,
+      { expiresIn: '8h' }
+    );
+    res.json({ token, user: { id: u.id, username: u.username, role: u.role, full_name: u.full_name } });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/me', authenticate, (req, res) => res.json(req.user));
+
+// ─────────────────────────────────────────────────────────
 // MACHINES
 // ─────────────────────────────────────────────────────────
-app.get('/api/machines', async (req, res) => {
+app.get('/api/machines', authenticate, async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM machines ORDER BY machine_type, machine_no');
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/machines', async (req, res) => {
+app.post('/api/machines', authenticate, requireRole('admin'), async (req, res) => {
   const { machine_no, machine_name, machine_type, location } = req.body;
   if (!machine_no || !machine_type)
     return res.status(400).json({ error: 'Machine No. and Type are required' });
@@ -38,7 +87,7 @@ app.post('/api/machines', async (req, res) => {
   }
 });
 
-app.delete('/api/machines/:id', async (req, res) => {
+app.delete('/api/machines/:id', authenticate, requireRole('admin'), async (req, res) => {
   try {
     await pool.query('DELETE FROM machines WHERE id=$1', [req.params.id]);
     res.json({ success: true });
@@ -51,14 +100,14 @@ app.delete('/api/machines/:id', async (req, res) => {
 // ─────────────────────────────────────────────────────────
 // PRODUCTS
 // ─────────────────────────────────────────────────────────
-app.get('/api/products', async (req, res) => {
+app.get('/api/products', authenticate, async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM products ORDER BY part_name');
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/products', async (req, res) => {
+app.post('/api/products', authenticate, requireRole('admin'), async (req, res) => {
   const { part_name, drawing_no, customer, material } = req.body;
   if (!part_name || !drawing_no)
     return res.status(400).json({ error: 'Part Name and Drawing No. are required' });
@@ -71,7 +120,7 @@ app.post('/api/products', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.delete('/api/products/:id', async (req, res) => {
+app.delete('/api/products/:id', authenticate, requireRole('admin'), async (req, res) => {
   try {
     await pool.query('DELETE FROM products WHERE id=$1', [req.params.id]);
     res.json({ success: true });
@@ -84,7 +133,7 @@ app.delete('/api/products/:id', async (req, res) => {
 // ─────────────────────────────────────────────────────────
 // OPERATIONS
 // ─────────────────────────────────────────────────────────
-app.get('/api/operations', async (req, res) => {
+app.get('/api/operations', authenticate, async (req, res) => {
   const where = req.query.product_id ? 'WHERE o.product_id=$1' : '';
   const params = req.query.product_id ? [req.query.product_id] : [];
   try {
@@ -102,7 +151,7 @@ app.get('/api/operations', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/operations', async (req, res) => {
+app.post('/api/operations', authenticate, requireRole('admin'), async (req, res) => {
   const { product_id, op_no, op_name, machine_id, setup_time, cycle_time } = req.body;
   if (!product_id || !op_no || !op_name || !machine_id)
     return res.status(400).json({ error: 'Product, Op No., Name and Machine are required' });
@@ -118,7 +167,7 @@ app.post('/api/operations', async (req, res) => {
   }
 });
 
-app.delete('/api/operations/:id', async (req, res) => {
+app.delete('/api/operations/:id', authenticate, requireRole('admin'), async (req, res) => {
   try {
     await pool.query('DELETE FROM operations WHERE id=$1', [req.params.id]);
     res.json({ success: true });
@@ -131,14 +180,14 @@ app.delete('/api/operations/:id', async (req, res) => {
 // ─────────────────────────────────────────────────────────
 // REJECTION REASONS
 // ─────────────────────────────────────────────────────────
-app.get('/api/rejection-reasons', async (req, res) => {
+app.get('/api/rejection-reasons', authenticate, async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM rejection_reasons ORDER BY category, name');
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/rejection-reasons', async (req, res) => {
+app.post('/api/rejection-reasons', authenticate, requireRole('admin'), async (req, res) => {
   const { code, name, category, applicable_machine } = req.body;
   if (!code || !name || !category)
     return res.status(400).json({ error: 'Code, Reason and Category are required' });
@@ -154,7 +203,7 @@ app.post('/api/rejection-reasons', async (req, res) => {
   }
 });
 
-app.delete('/api/rejection-reasons/:id', async (req, res) => {
+app.delete('/api/rejection-reasons/:id', authenticate, requireRole('admin'), async (req, res) => {
   try {
     await pool.query('DELETE FROM rejection_reasons WHERE id=$1', [req.params.id]);
     res.json({ success: true });
@@ -164,7 +213,7 @@ app.delete('/api/rejection-reasons/:id', async (req, res) => {
 // ─────────────────────────────────────────────────────────
 // NC RECORDS
 // ─────────────────────────────────────────────────────────
-app.get('/api/ncrs', async (req, res) => {
+app.get('/api/ncrs', authenticate, async (req, res) => {
   const { from, to, status, machine_type, product_id, op_no } = req.query;
   const conditions = [], params = [];
   let i = 1;
@@ -194,7 +243,7 @@ app.get('/api/ncrs', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/ncrs/:id', async (req, res) => {
+app.get('/api/ncrs/:id', authenticate, async (req, res) => {
   try {
     const { rows } = await pool.query(`
       SELECT n.*,
@@ -214,7 +263,7 @@ app.get('/api/ncrs/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/ncrs', async (req, res) => {
+app.post('/api/ncrs', authenticate, requireRole('qc_manager'), async (req, res) => {
   const { date, product_id, operation_id, customer, total_qty, nc_qty, nc_pct,
           reasons, notes, raiser, department, email, followup_days } = req.body;
   if (!date || !product_id || !operation_id || !total_qty || nc_qty === undefined || !raiser)
@@ -236,7 +285,7 @@ app.post('/api/ncrs', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.put('/api/ncrs/:id/approve', async (req, res) => {
+app.put('/api/ncrs/:id/approve', authenticate, requireRole('qc_manager', 'qc_approver'), async (req, res) => {
   try {
     const { rows } = await pool.query(
       `UPDATE nc_records SET status='QC Approved',stage=2,approved_at=NOW() WHERE id=$1 RETURNING *`,
@@ -246,7 +295,7 @@ app.put('/api/ncrs/:id/approve', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.put('/api/ncrs/:id/assign', async (req, res) => {
+app.put('/api/ncrs/:id/assign', authenticate, requireRole('prod_manager'), async (req, res) => {
   const { corrective_action } = req.body;
   if (!corrective_action) return res.status(400).json({ error: 'Corrective action text is required' });
   try {
@@ -258,7 +307,7 @@ app.put('/api/ncrs/:id/assign', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.put('/api/ncrs/:id/close', async (req, res) => {
+app.put('/api/ncrs/:id/close', authenticate, requireRole('qc_approver', 'qc_manager'), async (req, res) => {
   try {
     const { rows } = await pool.query(
       `UPDATE nc_records SET status='Closed',stage=4,closed_at=NOW() WHERE id=$1 RETURNING *`,
@@ -271,7 +320,7 @@ app.put('/api/ncrs/:id/close', async (req, res) => {
 // ─────────────────────────────────────────────────────────
 // DASHBOARD SUMMARY (single endpoint for charts)
 // ─────────────────────────────────────────────────────────
-app.get('/api/dashboard', async (req, res) => {
+app.get('/api/dashboard', authenticate, async (req, res) => {
   const { from, to } = req.query;
   const params = [], conds = [];
   if (from) { conds.push(`n.date >= $${params.length+1}`); params.push(from); }

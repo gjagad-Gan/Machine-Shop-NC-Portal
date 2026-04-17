@@ -1,4 +1,5 @@
 const { Pool } = require('pg');
+const bcrypt = require('bcryptjs');
 require('dotenv').config();
 
 const pool = new Pool({
@@ -57,6 +58,36 @@ async function initDB() {
         created_at          TIMESTAMP DEFAULT NOW()
       )
     `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id            SERIAL PRIMARY KEY,
+        username      VARCHAR(50) UNIQUE NOT NULL,
+        password_hash VARCHAR(200) NOT NULL,
+        role          VARCHAR(50) NOT NULL,
+        full_name     VARCHAR(100) NOT NULL,
+        created_at    TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
+    // Seed default users only if table is empty
+    const { rows: uc } = await client.query('SELECT COUNT(*) FROM users');
+    if (parseInt(uc[0].count) === 0) {
+      const defaults = [
+        { username: 'admin',       password: 'Admin@123',  role: 'admin',        full_name: 'System Administrator' },
+        { username: 'qcmanager',   password: 'QC@123',     role: 'qc_manager',   full_name: 'QC Manager'           },
+        { username: 'prodmanager', password: 'Prod@123',   role: 'prod_manager', full_name: 'Production Manager'   },
+        { username: 'qcapprover',  password: 'Appr@123',   role: 'qc_approver',  full_name: 'QC Approver'          },
+      ];
+      for (const u of defaults) {
+        const hash = bcrypt.hashSync(u.password, 10);
+        await client.query(
+          'INSERT INTO users (username, password_hash, role, full_name) VALUES ($1,$2,$3,$4)',
+          [u.username, hash, u.role, u.full_name]
+        );
+      }
+      console.log('✅ Default users seeded (4 roles)');
+    }
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS nc_records (

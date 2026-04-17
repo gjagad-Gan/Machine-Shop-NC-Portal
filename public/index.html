@@ -146,6 +146,14 @@ tr:hover td{background:#f7f9ff;}
 .photo-upload input{display:none;}
 .photo-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
 .photo-thumb{width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid var(--border);}
+/* LOGIN SCREEN */
+#login-screen{position:fixed;inset:0;background:linear-gradient(135deg,var(--navy) 0%,var(--blue) 100%);z-index:999;display:flex;align-items:center;justify-content:center;}
+.login-card{background:white;border-radius:16px;padding:40px 36px;width:380px;box-shadow:0 16px 60px rgba(0,0,0,.3);}
+.login-logo{text-align:center;margin-bottom:28px;}
+.login-logo-box{background:var(--red);color:white;font-weight:800;font-size:24px;padding:10px 18px;border-radius:10px;display:inline-block;margin-bottom:12px;}
+.login-title{font-size:22px;font-weight:800;color:var(--navy);}
+.login-sub{font-size:13px;color:var(--muted);margin-top:4px;}
+.login-err{display:none;background:#fff0f0;border:1px solid var(--red);color:var(--red);padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;text-align:center;}
 </style>
 </head>
 <body>
@@ -158,8 +166,9 @@ tr:hover td{background:#f7f9ff;}
   </div>
   <div class="topbar-right">
     <span id="online-indicator" style="font-size:12px;opacity:.7">🟢 Connected</span>
-    <span style="font-size:13px;opacity:.8">👤 QC Inspector</span>
-    <span class="badge-role">QC Dept</span>
+    <span id="topbar-name" style="font-size:13px;opacity:.8">👤 —</span>
+    <span id="topbar-role" class="badge-role">—</span>
+    <button onclick="logout()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:white;padding:4px 12px;border-radius:20px;font-size:12px;cursor:pointer;font-weight:600">Sign Out</button>
   </div>
 </div>
 
@@ -545,6 +554,28 @@ tr:hover td{background:#f7f9ff;}
   <div class="card"><div class="card-title">📬 Email Activity Log</div><div id="email-log"><div class="empty" style="padding:20px">No emails sent this session.</div></div></div>
 </div>
 
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logo-box">ISC</div>
+      <div class="login-title">NC Portal</div>
+      <div class="login-sub">Indo Shell Cast · Machine Shop</div>
+    </div>
+    <div id="login-err" class="login-err"></div>
+    <div class="fgrp" style="margin-bottom:14px">
+      <label class="flabel">Username</label>
+      <input id="login-user" class="fctl" placeholder="e.g. qcmanager" autocomplete="username" onkeydown="if(event.key==='Enter')document.getElementById('login-pass').focus()">
+    </div>
+    <div class="fgrp" style="margin-bottom:22px">
+      <label class="flabel">Password</label>
+      <input id="login-pass" class="fctl" type="password" placeholder="Enter password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px" id="login-btn" onclick="doLogin()">Sign In →</button>
+    <div style="text-align:center;margin-top:18px;font-size:11px;color:var(--muted)">ISC Internal Portal · v2.0 · Authorized users only</div>
+  </div>
+</div>
+
 <!-- MODAL -->
 <div class="modal-overlay" id="modal-overlay">
   <div class="modal">
@@ -557,13 +588,36 @@ tr:hover td{background:#f7f9ff;}
 
 <script>
 // ═══════════════════════════════════════
+// AUTH STATE
+// ═══════════════════════════════════════
+let currentToken = null;
+let currentUser  = null;
+
+const ROLE_LABELS = {
+  admin:        'Administrator',
+  qc_manager:   'QC Manager',
+  prod_manager: 'Production Manager',
+  qc_approver:  'QC Approver',
+};
+
+// Tabs each role is allowed to access (first tab becomes default landing)
+const ROLE_TABS = {
+  admin:        ['dashboard', 'masters'],
+  qc_manager:   ['dashboard', 'log', 'tracker', 'source', 'followup'],
+  prod_manager: ['tracker'],
+  qc_approver:  ['dashboard', 'tracker', 'source'],
+};
+
+// ═══════════════════════════════════════
 // API HELPERS
 // ═══════════════════════════════════════
 async function api(method, path, body) {
   try {
     const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (currentToken) opts.headers['Authorization'] = 'Bearer ' + currentToken;
     if (body) opts.body = JSON.stringify(body);
     const res = await fetch(path, opts);
+    if (res.status === 401) { logout(); return; }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Request failed');
     return data;
@@ -602,6 +656,62 @@ function machineBadge(type) {
   const cls = { VMC:'mb-vmc', HMC:'mb-hmc', Turning:'mb-turning', Grinding:'mb-grinding', Outsourcing:'mb-outsource' };
   const ic = { VMC:'🔵', HMC:'🟢', Turning:'🟠', Grinding:'🟡', Outsourcing:'🟣', Other:'⚫' };
   return `<span class="badge ${cls[type]||'mb-other'}">${ic[type]||''} ${type||'—'}</span>`;
+}
+
+// ═══════════════════════════════════════
+// AUTH FUNCTIONS
+// ═══════════════════════════════════════
+async function doLogin() {
+  const username = document.getElementById('login-user').value.trim();
+  const password = document.getElementById('login-pass').value;
+  const errEl    = document.getElementById('login-err');
+  const btn      = document.getElementById('login-btn');
+  errEl.style.display = 'none';
+  if (!username || !password) { errEl.textContent = 'Please enter username and password'; errEl.style.display='block'; return; }
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.error || 'Login failed'; errEl.style.display='block'; return; }
+    currentToken = data.token;
+    currentUser  = data.user;
+    localStorage.setItem('nc_token', data.token);
+    initApp();
+  } catch (e) { errEl.textContent = 'Network error — check connection'; errEl.style.display='block'; }
+  finally { btn.disabled = false; btn.textContent = 'Sign In →'; }
+}
+
+function logout() {
+  currentToken = null;
+  currentUser  = null;
+  localStorage.removeItem('nc_token');
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('login-err').style.display = 'none';
+}
+
+function initApp() {
+  // Hide login screen
+  document.getElementById('login-screen').style.display = 'none';
+
+  // Update topbar
+  document.getElementById('topbar-name').textContent = '👤 ' + currentUser.full_name;
+  document.getElementById('topbar-role').textContent = ROLE_LABELS[currentUser.role] || currentUser.role;
+
+  // Show only allowed tabs
+  const allowed = ROLE_TABS[currentUser.role] || [];
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    const page = tab.id.replace('tab-', '');
+    tab.style.display = allowed.includes(page) ? 'flex' : 'none';
+  });
+
+  // Navigate to first allowed tab
+  showPage(allowed[0] || 'dashboard');
 }
 
 let emailLog = [];
@@ -1170,11 +1280,14 @@ async function openModal(id) {
   try {
     const r = await get('/api/ncrs/'+id);
     document.getElementById('modal-title').textContent = `${r.nc_number} — ${r.part_name||'?'}`;
+    const canApprove = currentUser && ['qc_manager','qc_approver'].includes(currentUser.role);
+    const canAssign  = currentUser && ['prod_manager'].includes(currentUser.role);
+    const canClose   = currentUser && ['qc_approver','qc_manager'].includes(currentUser.role);
     const stages = [
       { label:'NC Raised', sub: r.raised_at ? `By ${r.raiser} · ${new Date(r.raised_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Pending', done:r.stage>=1, action:null },
-      { label:'QC Approved', sub: r.approved_at ? `Approved · ${new Date(r.approved_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting QC approval', done:r.stage>=2, action:r.stage===1?{text:'Approve NC',fn:`approveNC(${id})`}:null },
-      { label:'Corrective Action Assigned', sub: r.assigned_at ? `${r.corrective_action||'Assigned'} · ${new Date(r.assigned_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting assignment', done:r.stage>=3, action:r.stage===2?{text:'Assign Corrective Action',fn:`assignNC(${id})`}:null },
-      { label:'Closed', sub: r.closed_at ? `Closed · ${new Date(r.closed_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting sign-off', done:r.stage>=4, action:r.stage===3?{text:'Close NC',fn:`closeNC(${id})`}:null },
+      { label:'QC Approved', sub: r.approved_at ? `Approved · ${new Date(r.approved_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting QC approval', done:r.stage>=2, action:(r.stage===1&&canApprove)?{text:'Approve NC',fn:`approveNC(${id})`}:null },
+      { label:'Corrective Action Assigned', sub: r.assigned_at ? `${r.corrective_action||'Assigned'} · ${new Date(r.assigned_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting assignment', done:r.stage>=3, action:(r.stage===2&&canAssign)?{text:'Assign Corrective Action',fn:`assignNC(${id})`}:null },
+      { label:'Closed', sub: r.closed_at ? `Closed · ${new Date(r.closed_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting sign-off', done:r.stage>=4, action:(r.stage===3&&canClose)?{text:'Close NC',fn:`closeNC(${id})`}:null },
     ];
     const steps = stages.map((s,i) => {
       const cc = s.done?'s-done':(s.action?'s-active':'s-pending');
@@ -1239,20 +1352,38 @@ async function closeNC(id) {
 // ═══════════════════════════════════════
 // INIT
 // ═══════════════════════════════════════
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('f-date').value = getToday();
   document.getElementById('d-from').value = getMonthStart();
   document.getElementById('d-to').value   = getToday();
   document.getElementById('modal-overlay').addEventListener('click', e => {
     if (e.target === document.getElementById('modal-overlay')) closeModal();
   });
-  loadDashboard();
-  // health check
-  fetch('/api/health').then(r => r.json()).then(d => {
+
+  // Health check
+  fetch('/api/health').then(r => r.json()).then(() => {
     document.getElementById('online-indicator').textContent = '🟢 Connected';
   }).catch(() => {
     document.getElementById('online-indicator').textContent = '🔴 Offline';
   });
+
+  // Try restoring session from localStorage
+  const savedToken = localStorage.getItem('nc_token');
+  if (savedToken) {
+    try {
+      currentToken = savedToken;
+      const user = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + savedToken } });
+      if (user.ok) {
+        currentUser = await user.json();
+        initApp();
+        return;
+      }
+    } catch {}
+    localStorage.removeItem('nc_token');
+    currentToken = null;
+  }
+  // Show login screen
+  document.getElementById('login-screen').style.display = 'flex';
 });
 </script>
 </body>

@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISC NC Portal — Machine Shop</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --navy:#1B3A6B; --blue:#2E5EAA; --light-blue:#E3EAF8;
+  --accent:#E84A4A; --green:#27AE60; --orange:#F39C12;
+  --purple:#8E44AD; --teal:#16A085;
+  --text:#1a1a2e; --muted:#6b7280; --border:#d1d9e6;
+  --bg:#f0f4fb; --white:#ffffff; --card:#ffffff;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* TOPBAR */
+.topbar{background:var(--navy);color:white;padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+.topbar-brand{display:flex;align-items:center;gap:10px;}
+.logo-box{background:var(--accent);color:white;font-weight:800;font-size:13px;padding:4px 8px;border-radius:4px;}
+.brand-name{font-weight:700;font-size:16px;}
+.brand-sub{font-size:12px;opacity:.65;margin-left:4px;}
+.topbar-right{display:flex;align-items:center;gap:14px;}
+.badge-role{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;}
+.bell-wrap{cursor:pointer;font-size:20px;position:relative;}
+.bell-count{position:absolute;top:-6px;right:-8px;background:var(--accent);color:white;font-size:10px;font-weight:700;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+
+/* NAV */
+.nav-tabs{background:var(--white);border-bottom:2px solid var(--border);display:flex;padding:0 20px;overflow-x:auto;}
+.nav-tab{padding:13px 18px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap;transition:color .2s,border-color .2s;display:flex;align-items:center;gap:6px;}
+.nav-tab:hover{color:var(--blue);}
+.nav-tab.active{color:var(--navy);border-bottom-color:var(--navy);}
+
+/* PAGES */
+.page{display:none;padding:24px;max-width:1300px;margin:0 auto;}
+.page.active{display:block;}
+
+/* CARD */
+.card{background:var(--card);border-radius:10px;border:1px solid var(--border);padding:22px;margin-bottom:20px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
+.card-title{font-size:15px;font-weight:700;color:var(--navy);margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px;}
+@media(max-width:900px){.kpi-grid{grid-template-columns:repeat(3,1fr);}}
+.kpi-card{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
+.kpi-label{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;}
+.kpi-value{font-size:30px;font-weight:800;color:var(--navy);line-height:1;}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:6px;}
+.kpi-card.alert .kpi-value{color:var(--accent);}
+.kpi-card.warn .kpi-value{color:var(--orange);}
+.kpi-card.good .kpi-value{color:var(--green);}
+.kpi-card.purple .kpi-value{color:var(--purple);}
+
+/* CHARTS */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;}
+@media(max-width:780px){.charts-grid{grid-template-columns:1fr;}}
+.chart-container{position:relative;height:240px;}
+
+/* FORM */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+@media(max-width:700px){.form-grid,.form-grid-3{grid-template-columns:1fr;}}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+.form-group.full{grid-column:1/-1;}
+.form-label{font-size:13px;font-weight:600;color:var(--navy);}
+.req{color:var(--accent);margin-left:2px;}
+.form-control{padding:9px 12px;border:1px solid var(--border);border-radius:7px;font-size:14px;font-family:inherit;color:var(--text);background:white;width:100%;transition:border-color .2s;}
+.form-control:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(46,94,170,.12);}
+.form-control.readonly-styled{background:var(--light-blue);font-weight:700;color:var(--navy);}
+.form-hint{font-size:11px;color:var(--muted);}
+
+/* MULTI-CHECK */
+.multi-check{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:white;min-height:46px;}
+.multi-check label{display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;padding:4px 10px;border:1px solid var(--border);border-radius:20px;background:white;transition:all .2s;user-select:none;}
+.multi-check input[type=checkbox]{display:none;}
+.multi-check label:has(input:checked){background:var(--blue);border-color:var(--blue);color:white;}
+.multi-check-empty{font-size:13px;color:var(--muted);padding:4px 0;}
+
+/* BUTTONS */
+.btn{padding:9px 18px;border-radius:7px;font-size:13px;font-weight:600;border:none;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px;}
+.btn-primary{background:var(--navy);color:white;}
+.btn-primary:hover{background:var(--blue);transform:translateY(-1px);}
+.btn-success{background:var(--green);color:white;}
+.btn-success:hover{background:#219a52;}
+.btn-warning{background:var(--orange);color:white;}
+.btn-outline{background:white;color:var(--navy);border:1.5px solid var(--navy);}
+.btn-outline:hover{background:var(--light-blue);}
+.btn-danger{background:var(--accent);color:white;}
+.btn-sm{padding:5px 11px;font-size:12px;}
+.btn-row{display:flex;gap:12px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap;}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{background:var(--navy);color:white;padding:10px 12px;text-align:left;font-weight:600;white-space:nowrap;}
+td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tr:hover td{background:#f7f9ff;}
+.stage-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;}
+.stage-1{background:#FFF3CD;color:#856404;}
+.stage-2{background:#D1ECF1;color:#0C5460;}
+.stage-3{background:#D4EDDA;color:#155724;}
+.stage-4{background:#E8F5E9;color:#1B5E20;}
+.pct-high{color:var(--accent);font-weight:700;}
+.pct-med{color:var(--orange);font-weight:700;}
+.pct-low{color:var(--green);font-weight:700;}
+
+/* MACHINE BADGE */
+.mbadge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;}
+.mb-vmc{background:#E3F2FD;color:#1565C0;}
+.mb-turning{background:#FFF3E0;color:#E65100;}
+.mb-hmc{background:#E8F5E9;color:#2E7D32;}
+.mb-grinding{background:#FFF8E1;color:#F57F17;}
+.mb-outsource{background:#F3E5F5;color:#6A1B9A;}
+.mb-other{background:#FAFAFA;color:#424242;}
+
+/* FILTER ROW */
+.filter-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;}
+.filter-select,.filter-date{padding:8px 12px;border:1px solid var(--border);border-radius:7px;font-size:13px;font-family:inherit;background:white;color:var(--text);}
+.date-range-pill{display:flex;align-items:center;gap:8px;background:white;border:1px solid var(--border);border-radius:7px;padding:4px 12px;}
+.date-range-pill span{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;}
+.date-range-pill input{border:none;background:transparent;font-size:13px;font-family:inherit;color:var(--text);padding:4px;width:130px;}
+.date-range-pill input:focus{outline:none;}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center;padding:20px;}
+.modal-overlay.open{display:flex;}
+.modal{background:white;border-radius:12px;width:100%;max-width:700px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);}
+.modal-header{background:var(--navy);color:white;padding:18px 24px;border-radius:12px 12px 0 0;display:flex;justify-content:space-between;align-items:center;}
+.modal-header h3{font-size:15px;font-weight:700;}
+.modal-close{cursor:pointer;font-size:20px;opacity:.7;background:none;border:none;color:white;}
+.modal-close:hover{opacity:1;}
+.modal-body{padding:24px;}
+
+/* WORKFLOW */
+.wf-steps{display:flex;flex-direction:column;}
+.wf-step{display:flex;gap:16px;position:relative;}
+.wf-step:not(:last-child)::before{content:'';position:absolute;left:19px;top:40px;bottom:0;width:2px;background:var(--border);}
+.step-circle{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;z-index:1;border:2px solid;}
+.s-done{background:var(--green);border-color:var(--green);color:white;}
+.s-active{background:var(--blue);border-color:var(--blue);color:white;}
+.s-pending{background:white;border-color:var(--border);color:var(--muted);}
+.step-body{padding:8px 0 24px;}
+.step-title{font-weight:700;font-size:13px;color:var(--navy);}
+.step-meta{font-size:12px;color:var(--muted);margin-top:3px;}
+
+/* DETAIL GRID */
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+.dl{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;}
+.dv{font-size:14px;color:var(--text);font-weight:500;margin-top:2px;}
+
+/* MASTERS */
+.master-tabs{display:flex;gap:0;margin-bottom:20px;border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.master-tab{flex:1;padding:11px;text-align:center;font-size:13px;font-weight:700;cursor:pointer;border:none;background:white;color:var(--muted);transition:background .2s;}
+.master-tab.active{background:var(--navy);color:white;}
+.master-tab:hover:not(.active){background:var(--light-blue);color:var(--navy);}
+.master-panel{display:none;}
+.master-panel.active{display:block;}
+.master-add-form{background:var(--light-blue);border-radius:8px;padding:18px;margin-bottom:18px;border:1px solid var(--border);}
+.master-add-title{font-size:13px;font-weight:700;color:var(--navy);margin-bottom:12px;}
+
+/* SECTION */
+.section-heading{font-size:20px;font-weight:800;color:var(--navy);margin-bottom:4px;}
+.section-sub{font-size:13px;color:var(--muted);margin-bottom:20px;}
+.empty-state{text-align:center;padding:40px 20px;color:var(--muted);}
+.empty-icon{font-size:48px;margin-bottom:12px;}
+
+/* TOAST */
+.toast-container{position:fixed;bottom:24px;right:24px;z-index:300;display:flex;flex-direction:column;gap:10px;}
+.toast{background:var(--navy);color:white;padding:12px 18px;border-radius:8px;font-size:13px;box-shadow:0 4px 20px rgba(0,0,0,.2);display:flex;align-items:center;gap:10px;animation:slideIn .3s ease;max-width:360px;}
+.toast.success{background:var(--green);}
+.toast.warning{background:var(--orange);}
+@keyframes slideIn{from{transform:translateX(100px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+
+/* PHOTO */
+.photo-upload{border:2px dashed var(--border);border-radius:7px;padding:18px;text-align:center;cursor:pointer;background:#fafbff;}
+.photo-upload:hover{border-color:var(--blue);background:var(--light-blue);}
+.photo-upload input{display:none;}
+.photo-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.photo-thumb{width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid var(--border);}
+
+/* FOLLOW-UP */
+.fu-item{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;background:white;gap:12px;}
+.fu-item.overdue{border-left:4px solid var(--accent);background:#fff9f9;}
+.fu-item.due-soon{border-left:4px solid var(--orange);background:#fffdf6;}
+.fu-info{flex:1;}
+.fu-ncid{font-weight:700;font-size:13px;color:var(--navy);}
+.fu-detail{font-size:12px;color:var(--muted);margin-top:3px;}
+.fu-days{font-size:22px;font-weight:800;}
+.fu-days.overdue{color:var(--accent);}
+.fu-days.due-soon{color:var(--orange);}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <div class="logo-box">ISC</div>
+    <span class="brand-name">NC Portal</span>
+    <span class="brand-sub">Indo Shell Cast · Machine Shop</span>
+  </div>
+  <div class="topbar-right">
+    <div class="bell-wrap" onclick="showPage('followup')" title="Follow-ups">
+      🔔<span class="bell-count" id="bell-count" style="display:none">0</span>
+    </div>
+    <span style="font-size:13px;opacity:.8">👤 QC Inspector</span>
+    <span class="badge-role">QC Dept</span>
+  </div>
+</div>
+
+<!-- NAV TABS -->
+<div class="nav-tabs">
+  <div class="nav-tab active" onclick="showPage('dashboard')" id="tab-dashboard"><span>📊</span> Dashboard</div>
+  <div class="nav-tab" onclick="showPage('masters')" id="tab-masters"><span>🗂️</span> Masters</div>
+  <div class="nav-tab" onclick="showPage('log')" id="tab-log"><span>➕</span> Log NC</div>
+  <div class="nav-tab" onclick="showPage('tracker')" id="tab-tracker"><span>📋</span> NC Tracker</div>
+  <div class="nav-tab" onclick="showPage('source')" id="tab-source"><span>🏭</span> In-House vs Outsource</div>
+  <div class="nav-tab" onclick="showPage('followup')" id="tab-followup"><span>📧</span> Email Follow-ups</div>
+</div>
+
+<!-- ═══════════ PAGE: DASHBOARD ═══════════ -->
+<div class="page active" id="page-dashboard">
+  <div class="section-heading">Management Dashboard</div>
+  <div class="section-sub">Live NC overview · Machine Shop</div>
+  <div class="filter-row">
+    <div class="date-range-pill">
+      <span>From</span><input type="date" id="dash-from" onchange="renderDashboard()">
+      <span>To</span><input type="date" id="dash-to" onchange="renderDashboard()">
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="setDashMonth()">This Month</button>
+    <button class="btn btn-outline btn-sm" onclick="setDashAll()">All Time</button>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi-card alert"><div class="kpi-label">Total NCs</div><div class="kpi-value" id="kpi-total">—</div><div class="kpi-sub" id="kpi-total-sub">in period</div></div>
+    <div class="kpi-card warn"><div class="kpi-label">Avg NC%</div><div class="kpi-value" id="kpi-avg">—</div><div class="kpi-sub">Target &lt;5%</div></div>
+    <div class="kpi-card alert"><div class="kpi-label">NC% &gt;10</div><div class="kpi-value" id="kpi-high">—</div><div class="kpi-sub">Needs attention</div></div>
+    <div class="kpi-card warn"><div class="kpi-label">Open</div><div class="kpi-value" id="kpi-open">—</div><div class="kpi-sub">pending closure</div></div>
+    <div class="kpi-card purple"><div class="kpi-label">Outsourced</div><div class="kpi-value" id="kpi-out">—</div><div class="kpi-sub">of total</div></div>
+  </div>
+  <div class="charts-grid">
+    <div class="card"><div class="card-title">📈 NC% by Product</div><div class="chart-container"><canvas id="chartProducts"></canvas></div></div>
+    <div class="card"><div class="card-title">🥧 Defect Cause Breakdown</div><div class="chart-container"><canvas id="chartCauses"></canvas></div></div>
+  </div>
+  <div class="charts-grid">
+    <div class="card"><div class="card-title">📅 Monthly NC Trend</div><div class="chart-container"><canvas id="chartTrend"></canvas></div></div>
+    <div class="card"><div class="card-title">⚙️ NC Count by Machine Type</div><div class="chart-container"><canvas id="chartMachine"></canvas></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">🕐 Recent NC Records</div>
+    <div class="tbl-wrap">
+      <table><thead><tr><th>NC ID</th><th>Date</th><th>Part</th><th>Operation</th><th>Machine</th><th>NC%</th><th>Defect</th><th>Status</th></tr></thead>
+      <tbody id="dash-tbody"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ PAGE: MASTERS ═══════════ -->
+<div class="page" id="page-masters">
+  <div class="section-heading">Master Data Management</div>
+  <div class="section-sub">Define Machines, Products, Operations, and Rejection Reasons. All NC entry fields draw from these masters.</div>
+
+  <div class="master-tabs">
+    <button class="master-tab active" onclick="switchMaster('machine')" id="mtab-machine">⚙️ Machine Master</button>
+    <button class="master-tab" onclick="switchMaster('product')" id="mtab-product">📦 Product Master</button>
+    <button class="master-tab" onclick="switchMaster('operation')" id="mtab-operation">🔢 Operation Sequence</button>
+    <button class="master-tab" onclick="switchMaster('reason')" id="mtab-reason">⚠️ Rejection Reasons</button>
+  </div>
+
+  <!-- MACHINE MASTER -->
+  <div class="master-panel active" id="mpanel-machine">
+    <div class="card">
+      <div class="card-title">⚙️ Add New Machine</div>
+      <div class="master-add-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Machine No. <span class="req">*</span></label>
+            <input class="form-control" id="m-no" placeholder="e.g. VMC-001">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Machine Name / Description</label>
+            <input class="form-control" id="m-name" placeholder="e.g. Fanuc VMC 430">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Machine Type <span class="req">*</span></label>
+            <select class="form-control" id="m-type">
+              <option value="">— Select Type —</option>
+              <option>VMC</option><option>HMC</option><option>Turning</option>
+              <option>Grinding</option><option>Outsourcing</option><option>Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Location / Bay</label>
+            <input class="form-control" id="m-loc" placeholder="e.g. Bay 1">
+          </div>
+        </div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="addMachine()">➕ Add Machine</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table><thead><tr><th>#</th><th>Machine No.</th><th>Name / Description</th><th>Type</th><th>Location</th><th>Operations</th><th>Action</th></tr></thead>
+        <tbody id="machine-tbody"></tbody></table>
+        <div class="empty-state" id="machine-empty"><div class="empty-icon">⚙️</div><div>No machines added yet. Add your first machine above.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRODUCT MASTER -->
+  <div class="master-panel" id="mpanel-product">
+    <div class="card">
+      <div class="card-title">📦 Add New Product / Part</div>
+      <div class="master-add-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Part Name <span class="req">*</span></label>
+            <input class="form-control" id="p-name" placeholder="e.g. DG4V3 Body Casting">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Drawing Number <span class="req">*</span></label>
+            <input class="form-control" id="p-drawing" placeholder="e.g. 507730-C02-11170">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Customer / End Use</label>
+            <input class="form-control" id="p-customer" placeholder="e.g. M/s Plant II M/C Shop">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Material</label>
+            <input class="form-control" id="p-material" placeholder="e.g. Grey CI, SG Iron">
+          </div>
+        </div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="addProduct()">➕ Add Product</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table><thead><tr><th>#</th><th>Part Name</th><th>Drawing No.</th><th>Customer</th><th>Material</th><th>Operations</th><th>Action</th></tr></thead>
+        <tbody id="product-tbody"></tbody></table>
+        <div class="empty-state" id="product-empty"><div class="empty-icon">📦</div><div>No products added yet. Add your first product above.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPERATION MASTER -->
+  <div class="master-panel" id="mpanel-operation">
+    <div class="card">
+      <div class="card-title">🔢 Add Operation to Product</div>
+      <div class="master-add-form">
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label class="form-label">Product / Part <span class="req">*</span></label>
+            <select class="form-control" id="op-part">
+              <option value="">— Select Product —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Operation No. <span class="req">*</span></label>
+            <select class="form-control" id="op-no">
+              <option value="Op10">Op10</option><option value="Op20">Op20</option>
+              <option value="Op30">Op30</option><option value="Op40">Op40</option>
+              <option value="Op50">Op50</option><option value="Op60">Op60</option>
+              <option value="Op70">Op70</option><option value="Op80">Op80</option>
+              <option value="Op90">Op90</option><option value="Op100">Op100</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Operation Name <span class="req">*</span></label>
+            <input class="form-control" id="op-name" placeholder="e.g. Facing &amp; Drilling">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Assigned Machine <span class="req">*</span></label>
+            <select class="form-control" id="op-machine">
+              <option value="">— Select Machine —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Setup Time (min)</label>
+            <input class="form-control" id="op-setup" type="number" placeholder="e.g. 30">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cycle Time (min/pc)</label>
+            <input class="form-control" id="op-cycle" type="number" placeholder="e.g. 12">
+          </div>
+        </div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="addOperation()">➕ Add Operation</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table><thead><tr><th>#</th><th>Part Name</th><th>Op No.</th><th>Operation Name</th><th>Machine No.</th><th>Machine Type</th><th>Setup (min)</th><th>Cycle (min)</th><th>Action</th></tr></thead>
+        <tbody id="operation-tbody"></tbody></table>
+        <div class="empty-state" id="operation-empty"><div class="empty-icon">🔢</div><div>No operations defined yet. Add products and machines first, then define operations.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REJECTION REASONS MASTER -->
+  <div class="master-panel" id="mpanel-reason">
+    <div class="card">
+      <div class="card-title">⚠️ Add Rejection Reason</div>
+      <div class="master-add-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Reason Code <span class="req">*</span></label>
+            <input class="form-control" id="rr-code" placeholder="e.g. MR, DOS, POR">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reason Description <span class="req">*</span></label>
+            <input class="form-control" id="rr-name" placeholder="e.g. Machining Rejection">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Category <span class="req">*</span></label>
+            <select class="form-control" id="rr-cat">
+              <option value="">— Select Category —</option>
+              <option>Dimensional</option><option>Surface</option><option>Material</option>
+              <option>Machining</option><option>Assembly</option><option>Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Applicable Machine Type</label>
+            <select class="form-control" id="rr-machine">
+              <option value="All">All Machines</option>
+              <option>VMC</option><option>HMC</option><option>Turning</option>
+              <option>Grinding</option><option>Outsourcing</option>
+            </select>
+          </div>
+        </div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="addRejectionReason()">➕ Add Reason</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table><thead><tr><th>#</th><th>Code</th><th>Reason</th><th>Category</th><th>Applicable To</th><th>Action</th></tr></thead>
+        <tbody id="reason-tbody"></tbody></table>
+        <div class="empty-state" id="reason-empty"><div class="empty-icon">⚠️</div><div>No rejection reasons defined yet.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ PAGE: LOG NC ═══════════ -->
+<div class="page" id="page-log">
+  <div class="section-heading">Log New Non-Conformance</div>
+  <div class="section-sub">Select Part → Operation → Machine populates automatically. Rejection reasons are from the master list.</div>
+
+  <div class="card">
+    <div class="card-title">📋 Part &amp; Operation Selection</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Product / Part <span class="req">*</span></label>
+        <select class="form-control" id="f-part" onchange="onPartChange()">
+          <option value="">— Select Part from Master —</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Drawing Number</label>
+        <input class="form-control readonly-styled" id="f-drawing" readonly placeholder="Auto-filled from Part">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Operation <span class="req">*</span></label>
+        <select class="form-control" id="f-operation" onchange="onOperationChange()">
+          <option value="">— Select Part first —</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date of NC <span class="req">*</span></label>
+        <input class="form-control" id="f-date" type="date">
+      </div>
+    </div>
+    <!-- Auto-filled machine info -->
+    <div style="margin-top:16px;padding:14px;background:var(--light-blue);border-radius:8px;border:1px solid var(--border);" id="machine-info-box">
+      <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:10px;">⚙️ Machine Details (Auto-filled from Operation)</div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">Machine No.</label>
+          <input class="form-control readonly-styled" id="f-machine-no" readonly placeholder="—">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Machine Type</label>
+          <input class="form-control readonly-styled" id="f-machine-type" readonly placeholder="—">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Source Type</label>
+          <input class="form-control readonly-styled" id="f-source" readonly placeholder="—">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🔢 Quantity &amp; NC Percentage</div>
+    <div class="form-grid-3">
+      <div class="form-group">
+        <label class="form-label">Total Quantity <span class="req">*</span></label>
+        <input class="form-control" id="f-total-qty" type="number" min="1" placeholder="e.g. 7238" oninput="calcNCPct()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">NC Quantity <span class="req">*</span></label>
+        <input class="form-control" id="f-nc-qty" type="number" min="0" placeholder="e.g. 481" oninput="calcNCPct()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">NC Percentage</label>
+        <input class="form-control readonly-styled" id="f-nc-pct" readonly placeholder="Auto-calculated">
+        <span class="form-hint">Computed automatically</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">⚠️ Rejection Details <span style="font-size:12px;font-weight:400;color:var(--muted)">(from Rejection Reasons Master)</span></div>
+    <div class="form-group full">
+      <label class="form-label">Select Rejection Reason(s) <span class="req">*</span></label>
+      <div class="multi-check" id="f-reasons">
+        <span class="multi-check-empty">Please define Rejection Reasons in Masters first, then select part/operation.</span>
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <label class="form-label">Additional Notes</label>
+      <textarea class="form-control" id="f-notes" rows="3" placeholder="Defect location, batch details, any context…" style="margin-top:6px;resize:vertical;"></textarea>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📧 Follow-up &amp; Contact</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Responsible Person Email</label>
+        <input class="form-control" id="f-email" type="email" placeholder="e.g. engineer@company.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Follow-up Every</label>
+        <select class="form-control" id="f-fu-days">
+          <option value="3">3 days</option><option value="5">5 days</option>
+          <option value="7" selected>7 days</option><option value="14">14 days</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📷 Photo Evidence</div>
+    <div class="photo-upload" onclick="document.getElementById('f-photo').click()">
+      <input type="file" id="f-photo" accept="image/*" multiple onchange="handlePhotos(this)">
+      <div style="font-size:28px;margin-bottom:6px">📸</div>
+      <div style="font-size:13px;color:var(--muted)">Tap to upload photos · JPG / PNG · Max 5MB each</div>
+    </div>
+    <div class="photo-preview" id="photo-preview"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">👤 Raised By</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Your Name <span class="req">*</span></label>
+        <input class="form-control" id="f-raiser" placeholder="e.g. R. Chandra">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Department</label>
+        <select class="form-control" id="f-dept">
+          <option>QC Department (DIM)</option><option>Production</option>
+          <option>Engineering</option><option>QC Lab</option><option>Melting Dept</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Customer</label>
+        <input class="form-control readonly-styled" id="f-customer" readonly placeholder="Auto-filled from Part">
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-outline" onclick="clearNCForm()">🗑 Clear</button>
+    <button class="btn btn-primary" onclick="submitNC()">📤 Submit NC &amp; Notify Departments</button>
+  </div>
+</div>
+
+<!-- ═══════════ PAGE: NC TRACKER ═══════════ -->
+<div class="page" id="page-tracker">
+  <div class="section-heading">NC Tracker — All Records</div>
+  <div class="section-sub">Full defect log with machine-wise and operation-wise view</div>
+
+  <div class="card" style="padding:16px 20px;">
+    <div class="filter-row" style="margin-bottom:10px;">
+      <div class="date-range-pill">
+        <span>From</span><input type="date" id="tr-from" onchange="renderTracker()">
+        <span>To</span><input type="date" id="tr-to" onchange="renderTracker()">
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="clearTrackerDates()">All Time</button>
+    </div>
+    <div class="filter-row" style="margin-bottom:0;">
+      <select class="filter-select" id="tr-status" onchange="renderTracker()">
+        <option value="">All Statuses</option>
+        <option>Raised</option><option>QC Approved</option>
+        <option>Action Assigned</option><option>Closed</option>
+      </select>
+      <select class="filter-select" id="tr-machine-type" onchange="renderTracker()">
+        <option value="">All Machine Types</option>
+        <option>VMC</option><option>HMC</option><option>Turning</option>
+        <option>Grinding</option><option>Outsourcing</option>
+      </select>
+      <select class="filter-select" id="tr-part" onchange="renderTracker()">
+        <option value="">All Parts</option>
+      </select>
+      <select class="filter-select" id="tr-op" onchange="renderTracker()">
+        <option value="">All Operations</option>
+      </select>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV()">⬇️ Export CSV</button>
+    </div>
+    <div id="defect-summary-bar" style="display:none;margin-top:12px;padding:10px 14px;background:var(--light-blue);border-radius:7px;">
+      <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:6px;">📊 Defect Summary (Filtered)</div>
+      <div id="defect-tags" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>NC ID</th><th>Date</th><th>Part</th><th>Drawing No.</th>
+          <th>Op No.</th><th>Operation</th><th>Machine No.</th><th>Type</th>
+          <th>Total Qty</th><th>NC Qty</th><th>NC%</th><th>Defect Reason</th>
+          <th>Raised By</th><th>Status</th><th>Days Open</th><th>Action</th>
+        </tr></thead>
+        <tbody id="tracker-tbody"></tbody>
+      </table>
+      <div class="empty-state" id="tracker-empty" style="display:none;">
+        <div class="empty-icon">📭</div><div>No records match your filters.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ PAGE: IN-HOUSE vs OUTSOURCE ═══════════ -->
+<div class="page" id="page-source">
+  <div class="section-heading">In-House vs Outsourcing Dashboard</div>
+  <div class="section-sub">Compare NC performance between internal machining and outsourced work</div>
+  <div class="filter-row">
+    <div class="date-range-pill">
+      <span>From</span><input type="date" id="src-from" onchange="renderSource()">
+      <span>To</span><input type="date" id="src-to" onchange="renderSource()">
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="clearSrcDates()">All Time</button>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;">
+    <div class="card">
+      <div class="card-title" style="color:#1565C0">🏭 In-House Summary</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="kpi-card"><div class="kpi-label">Total NCs</div><div class="kpi-value" id="ih-total" style="color:#1565C0">—</div></div>
+        <div class="kpi-card warn"><div class="kpi-label">Avg NC%</div><div class="kpi-value" id="ih-avg">—</div></div>
+        <div class="kpi-card alert"><div class="kpi-label">Open</div><div class="kpi-value" id="ih-open">—</div></div>
+        <div class="kpi-card good"><div class="kpi-label">Closed</div><div class="kpi-value" id="ih-closed">—</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title" style="color:#6A1B9A">📦 Outsourcing Summary</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="kpi-card"><div class="kpi-label">Total NCs</div><div class="kpi-value" id="os-total" style="color:#6A1B9A">—</div></div>
+        <div class="kpi-card warn"><div class="kpi-label">Avg NC%</div><div class="kpi-value" id="os-avg">—</div></div>
+        <div class="kpi-card alert"><div class="kpi-label">Open</div><div class="kpi-value" id="os-open">—</div></div>
+        <div class="kpi-card good"><div class="kpi-label">Closed</div><div class="kpi-value" id="os-closed">—</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="charts-grid">
+    <div class="card"><div class="card-title">📊 NC Count Comparison</div><div class="chart-container"><canvas id="chartSrcCount"></canvas></div></div>
+    <div class="card"><div class="card-title">📈 Avg NC% Comparison</div><div class="chart-container"><canvas id="chartSrcPct"></canvas></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">📋 All Records by Source</div>
+    <div class="tbl-wrap">
+      <table><thead><tr><th>NC ID</th><th>Date</th><th>Part</th><th>Op</th><th>Machine</th><th>Source</th><th>NC%</th><th>Defect</th><th>Status</th></tr></thead>
+      <tbody id="src-tbody"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ PAGE: FOLLOW-UPS ═══════════ -->
+<div class="page" id="page-followup">
+  <div class="section-heading">Email Follow-up Tracker</div>
+  <div class="section-sub">Automated reminders for open NCRs based on configurable intervals</div>
+  <div class="card">
+    <div class="card-title">⚙️ Follow-up Intervals</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
+      <div style="background:var(--light-blue);border-radius:8px;padding:16px;">
+        <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:8px;">🟡 1st Reminder (days)</div>
+        <input type="number" class="form-control" id="cfg-first" value="3" min="1" max="30" onchange="renderFollowup()">
+      </div>
+      <div style="background:var(--light-blue);border-radius:8px;padding:16px;">
+        <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:8px;">🟠 2nd Reminder (days)</div>
+        <input type="number" class="form-control" id="cfg-second" value="7" min="1" max="30" onchange="renderFollowup()">
+      </div>
+      <div style="background:#fff5f5;border-radius:8px;padding:16px;">
+        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px;">🔴 Escalation (days)</div>
+        <input type="number" class="form-control" id="cfg-escalate" value="14" min="1" max="60" onchange="renderFollowup()">
+      </div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px;">
+      <button class="btn btn-primary btn-sm" onclick="sendAllPending()">📤 Send All Pending Now</button>
+      <button class="btn btn-outline btn-sm" onclick="renderFollowup()">🔄 Refresh</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title" id="fu-title">⚠️ Pending Follow-ups</div>
+    <div id="fu-list"></div>
+    <div class="empty-state" id="fu-empty" style="display:none;"><div class="empty-icon">✅</div><div>All NCRs closed or within grace period.</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">📬 Email Log</div>
+    <div id="email-log"><div style="color:var(--muted);font-size:13px;text-align:center;padding:20px;">No emails sent this session.</div></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">NC Details</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ═══════════════════════════════
+// MASTER DATA STORES
+// ═══════════════════════════════
+let machinesMaster = [
+  {id:'M001', no:'VMC-001', name:'Fanuc VMC 430', type:'VMC', loc:'Bay 1'},
+  {id:'M002', no:'VMC-002', name:'Haas VF-2', type:'VMC', loc:'Bay 1'},
+  {id:'M003', no:'HMC-001', name:'Mazak H-500', type:'HMC', loc:'Bay 2'},
+  {id:'M004', no:'TRN-001', name:'ACE Turnmaster 35', type:'Turning', loc:'Bay 3'},
+  {id:'M005', no:'TRN-002', name:'Jyoti DX-200', type:'Turning', loc:'Bay 3'},
+  {id:'M006', no:'GRD-001', name:'Kellenberger 600', type:'Grinding', loc:'Bay 4'},
+  {id:'M007', no:'OUT-001', name:'Vendor External', type:'Outsourcing', loc:'External'},
+];
+let productsMaster = [
+  {id:'P001', name:'DG4V3 Body Casting', drawing:'507730-C02-11170', customer:'M/s Plant II M/C Shop', material:'Grey CI'},
+  {id:'P002', name:'Filter Head', drawing:'FH-2200-A01', customer:'M/s Plant III Assembly', material:'SG Iron'},
+  {id:'P003', name:'White Drive Valve', drawing:'WDV-550-B03', customer:'M/s Hydraulics Unit', material:'Grey CI'},
+  {id:'P004', name:'Hydraulic Pump Body', drawing:'HPB-330-C05', customer:'M/s Plant II M/C Shop', material:'SG Iron'},
+  {id:'P005', name:'Valve Block A', drawing:'VBA-100-D02', customer:'M/s Valve Manufacturing', material:'Grey CI'},
+];
+let operationsMaster = [
+  {id:'OP001', partId:'P001', opNo:'Op10', opName:'Facing & Centre Drilling', machineId:'M001'},
+  {id:'OP002', partId:'P001', opNo:'Op20', opName:'Profile Milling', machineId:'M001'},
+  {id:'OP003', partId:'P001', opNo:'Op30', opName:'Boring & Reaming', machineId:'M003'},
+  {id:'OP004', partId:'P001', opNo:'Op40', opName:'Turning OD', machineId:'M004'},
+  {id:'OP005', partId:'P002', opNo:'Op10', opName:'Rough Turning', machineId:'M004'},
+  {id:'OP006', partId:'P002', opNo:'Op20', opName:'Finish Milling', machineId:'M002'},
+  {id:'OP007', partId:'P002', opNo:'Op30', opName:'Grinding', machineId:'M006'},
+  {id:'OP008', partId:'P003', opNo:'Op10', opName:'Turning', machineId:'M005'},
+  {id:'OP009', partId:'P003', opNo:'Op20', opName:'HMC Drilling', machineId:'M003'},
+  {id:'OP010', partId:'P004', opNo:'Op10', opName:'VMC Milling', machineId:'M002'},
+  {id:'OP011', partId:'P004', opNo:'Op20', opName:'Outsource Coating', machineId:'M007'},
+  {id:'OP012', partId:'P005', opNo:'Op10', opName:'Turning & Boring', machineId:'M004'},
+];
+let rejectionReasonsMaster = [
+  {id:'RR001', code:'MR', name:'Machining Rejection', cat:'Machining', machine:'All'},
+  {id:'RR002', code:'DOS', name:'Dimension Out of Spec', cat:'Dimensional', machine:'All'},
+  {id:'RR003', code:'SDF', name:'Surface Defect', cat:'Surface', machine:'All'},
+  {id:'RR004', code:'POR', name:'Porosity', cat:'Material', machine:'All'},
+  {id:'RR005', code:'BLH', name:'Blow Hole', cat:'Material', machine:'All'},
+  {id:'RR006', code:'HDN', name:'Hardness Issue', cat:'Material', machine:'All'},
+  {id:'RR007', code:'TWR', name:'Tool Wear', cat:'Machining', machine:'VMC'},
+  {id:'RR008', code:'SET', name:'Setup Error', cat:'Machining', machine:'All'},
+  {id:'RR009', code:'VND', name:'Vendor Quality Issue', cat:'Other', machine:'Outsourcing'},
+];
+
+// NC RECORDS
+let ncRecords = [
+  {id:'NC-2026-001', date:'2026-04-01', partId:'P001', opId:'OP001', raiser:'R. Chandra', dept:'QC Department (DIM)', customer:'M/s Plant II M/C Shop', totalQty:7238, ncQty:481, ncPct:6.65, reasons:['Machining Rejection'], notes:'High rejection rate this batch.', email:'prod@indoshellcast.com', fuDays:7, status:'Action Assigned', stage:3, ts:{raised:'2026-04-01 08:30', approved:'2026-04-01 10:15', assigned:'2026-04-02 09:00', closed:null}, ca:'Tool change and re-setup of CNC spindle speed'},
+  {id:'NC-2026-002', date:'2026-04-03', partId:'P002', opId:'OP005', raiser:'M. Singh', dept:'QC Department (DIM)', customer:'M/s Plant III Assembly', totalQty:2800, ncQty:549, ncPct:19.6, reasons:['Dimension Out of Spec','Machining Rejection'], notes:'Filter port diameter out of tolerance.', email:'eng@indoshellcast.com', fuDays:7, status:'QC Approved', stage:2, ts:{raised:'2026-04-03 09:45', approved:'2026-04-03 14:20', assigned:null, closed:null}, ca:''},
+  {id:'NC-2026-003', date:'2026-04-05', partId:'P003', opId:'OP008', raiser:'R. Chandra', dept:'QC Department (DIM)', customer:'M/s Hydraulics Unit', totalQty:4100, ncQty:233, ncPct:5.7, reasons:['Surface Defect'], notes:'Sand inclusion on valve body.', email:'', fuDays:7, status:'Raised', stage:1, ts:{raised:'2026-04-05 11:00', approved:null, assigned:null, closed:null}, ca:''},
+  {id:'NC-2026-004', date:'2026-04-07', partId:'P004', opId:'OP011', raiser:'K. Mehta', dept:'Production', customer:'M/s Plant II M/C Shop', totalQty:1200, ncQty:144, ncPct:12.0, reasons:['Vendor Quality Issue','Porosity'], notes:'Outsourced coating returned with defects.', email:'vendor@partner.com', fuDays:3, status:'Raised', stage:1, ts:{raised:'2026-04-07 14:30', approved:null, assigned:null, closed:null}, ca:''},
+  {id:'NC-2026-005', date:'2026-04-08', partId:'P005', opId:'OP012', raiser:'S. Patel', dept:'QC Department (DIM)', customer:'M/s Valve Manufacturing', totalQty:950, ncQty:28, ncPct:2.9, reasons:['Hardness Issue'], notes:'Hardness reading below minimum spec.', email:'qa@indoshellcast.com', fuDays:7, status:'Closed', stage:4, ts:{raised:'2026-04-08 08:00', approved:'2026-04-08 10:00', assigned:'2026-04-08 11:30', closed:'2026-04-10 16:00'}, ca:'Heat treatment parameters corrected'},
+  {id:'NC-2026-006', date:'2026-04-09', partId:'P001', opId:'OP003', raiser:'R. Chandra', dept:'QC Department (DIM)', customer:'M/s Plant II M/C Shop', totalQty:3400, ncQty:374, ncPct:11.0, reasons:['Dimension Out of Spec'], notes:'ID bore oversize on batch.', email:'eng@indoshellcast.com', fuDays:7, status:'QC Approved', stage:2, ts:{raised:'2026-04-09 09:00', approved:'2026-04-09 13:00', assigned:null, closed:null}, ca:''},
+];
+let nextId = 7;
+let emailLog = [];
+let masterIdCounters = {M:8, P:6, OP:13, RR:10};
+
+// ═══════════════════════════════
+// HELPERS
+// ═══════════════════════════════
+function getToday(){ return new Date().toISOString().split('T')[0]; }
+function getMonthStart(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`; }
+function daysBetween(d1, d2){ const a=new Date(d1), b=d2?new Date(d2):new Date(); return Math.floor((b-a)/86400000); }
+function filterByDate(recs, fromId, toId){ const f=document.getElementById(fromId).value, t=document.getElementById(toId).value; return recs.filter(r=>(!f||r.date>=f)&&(!t||r.date<=t)); }
+
+function getMachine(machineId){ return machinesMaster.find(m=>m.id===machineId)||null; }
+function getProduct(partId){ return productsMaster.find(p=>p.id===partId)||null; }
+function getOperation(opId){ return operationsMaster.find(o=>o.id===opId)||null; }
+
+function machineBadge(type){
+  const map={VMC:'mb-vmc',HMC:'mb-hmc',Turning:'mb-turning',Grinding:'mb-grinding',Outsourcing:'mb-outsource'};
+  const icons={VMC:'🔵',HMC:'🟢',Turning:'🟠',Grinding:'🟡',Outsourcing:'🟣',Other:'⚫'};
+  return `<span class="mbadge ${map[type]||'mb-other'}">${icons[type]||''} ${type}</span>`;
+}
+function stageBadge(status, stage){
+  const icons=['','📝','✔️','⚙️','✅'];
+  return `<span class="stage-badge stage-${stage}">${icons[stage]} ${status}</span>`;
+}
+function showToast(msg, type=''){
+  const t=document.createElement('div'); t.className=`toast ${type}`; t.textContent=msg;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(()=>t.remove(),4000);
+}
+function addEmailLog(msg){
+  emailLog.unshift({msg, time:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})});
+  const el=document.getElementById('email-log');
+  if(el) el.innerHTML=emailLog.slice(0,30).map(e=>`<div style="display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);"><div>📨</div><div><div style="font-size:13px">${e.msg}</div><div style="font-size:11px;color:var(--muted)">Today ${e.time}</div></div></div>`).join('');
+}
+
+// ═══════════════════════════════
+// NAV
+// ═══════════════════════════════
+function showPage(p){
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('tab-'+p).classList.add('active');
+  if(p==='dashboard') renderDashboard();
+  if(p==='masters') refreshAllMasterTables();
+  if(p==='log') populateNCForm();
+  if(p==='tracker') renderTracker();
+  if(p==='source') renderSource();
+  if(p==='followup') renderFollowup();
+}
+
+// ═══════════════════════════════
+// MASTERS — MACHINE
+// ═══════════════════════════════
+function addMachine(){
+  const no=document.getElementById('m-no').value.trim();
+  const name=document.getElementById('m-name').value.trim();
+  const type=document.getElementById('m-type').value;
+  const loc=document.getElementById('m-loc').value.trim();
+  if(!no||!type){showToast('⚠️ Machine No. and Type are required.','warning');return;}
+  if(machinesMaster.some(m=>m.no.toLowerCase()===no.toLowerCase())){showToast('⚠️ Machine No. already exists.','warning');return;}
+  const id='M'+String(masterIdCounters.M++).padStart(3,'0');
+  machinesMaster.push({id,no,name,type,loc});
+  ['m-no','m-name','m-loc'].forEach(x=>document.getElementById(x).value='');
+  document.getElementById('m-type').selectedIndex=0;
+  renderMachineTable();
+  showToast(`✅ Machine ${no} added.`,'success');
+}
+function deleteMachine(id){
+  if(operationsMaster.some(o=>o.machineId===id)){showToast('⚠️ Cannot delete: machine is used in operations.','warning');return;}
+  machinesMaster=machinesMaster.filter(m=>m.id!==id);
+  renderMachineTable();
+  showToast('Machine removed.','');
+}
+function renderMachineTable(){
+  const tbody=document.getElementById('machine-tbody');
+  const empty=document.getElementById('machine-empty');
+  if(!machinesMaster.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  tbody.innerHTML=machinesMaster.map((m,i)=>{
+    const opCount=operationsMaster.filter(o=>o.machineId===m.id).length;
+    return `<tr><td>${i+1}</td><td><strong>${m.no}</strong></td><td>${m.name||'—'}</td><td>${machineBadge(m.type)}</td><td>${m.loc||'—'}</td><td>${opCount} ops</td><td><button class="btn btn-danger btn-sm" onclick="deleteMachine('${m.id}')">🗑</button></td></tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════
+// MASTERS — PRODUCT
+// ═══════════════════════════════
+function addProduct(){
+  const name=document.getElementById('p-name').value.trim();
+  const drawing=document.getElementById('p-drawing').value.trim();
+  const customer=document.getElementById('p-customer').value.trim();
+  const material=document.getElementById('p-material').value.trim();
+  if(!name||!drawing){showToast('⚠️ Part Name and Drawing No. are required.','warning');return;}
+  const id='P'+String(masterIdCounters.P++).padStart(3,'0');
+  productsMaster.push({id,name,drawing,customer,material});
+  ['p-name','p-drawing','p-customer','p-material'].forEach(x=>document.getElementById(x).value='');
+  renderProductTable();
+  refreshOperationPartDropdown();
+  showToast(`✅ Product "${name}" added.`,'success');
+}
+function deleteProduct(id){
+  if(operationsMaster.some(o=>o.partId===id)){showToast('⚠️ Cannot delete: product has operations defined.','warning');return;}
+  productsMaster=productsMaster.filter(p=>p.id!==id);
+  renderProductTable();
+  showToast('Product removed.','');
+}
+function renderProductTable(){
+  const tbody=document.getElementById('product-tbody');
+  const empty=document.getElementById('product-empty');
+  if(!productsMaster.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  tbody.innerHTML=productsMaster.map((p,i)=>{
+    const opCount=operationsMaster.filter(o=>o.partId===p.id).length;
+    return `<tr><td>${i+1}</td><td><strong>${p.name}</strong></td><td style="font-family:monospace;font-size:12px">${p.drawing}</td><td>${p.customer||'—'}</td><td>${p.material||'—'}</td><td>${opCount} ops</td><td><button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">🗑</button></td></tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════
+// MASTERS — OPERATIONS
+// ═══════════════════════════════
+function refreshOperationPartDropdown(){
+  const sel=document.getElementById('op-part');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— Select Product —</option>'+productsMaster.map(p=>`<option value="${p.id}" ${p.id===cur?'selected':''}>${p.name}</option>`).join('');
+}
+function refreshOperationMachineDropdown(){
+  const sel=document.getElementById('op-machine');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— Select Machine —</option>'+machinesMaster.map(m=>`<option value="${m.id}" ${m.id===cur?'selected':''}>${m.no} — ${m.name||m.type}</option>`).join('');
+}
+function addOperation(){
+  const partId=document.getElementById('op-part').value;
+  const opNo=document.getElementById('op-no').value;
+  const opName=document.getElementById('op-name').value.trim();
+  const machineId=document.getElementById('op-machine').value;
+  const setup=document.getElementById('op-setup').value;
+  const cycle=document.getElementById('op-cycle').value;
+  if(!partId||!opNo||!opName||!machineId){showToast('⚠️ Part, Op No., Name and Machine are required.','warning');return;}
+  if(operationsMaster.some(o=>o.partId===partId&&o.opNo===opNo)){showToast('⚠️ This operation already exists for this part.','warning');return;}
+  const id='OP'+String(masterIdCounters.OP++).padStart(3,'0');
+  operationsMaster.push({id,partId,opNo,opName,machineId,setup:setup||'—',cycle:cycle||'—'});
+  ['op-name','op-setup','op-cycle'].forEach(x=>document.getElementById(x).value='');
+  renderOperationTable();
+  renderMachineTable();
+  renderProductTable();
+  showToast(`✅ ${opNo} added for part.`,'success');
+}
+function deleteOperation(id){
+  operationsMaster=operationsMaster.filter(o=>o.id!==id);
+  renderOperationTable();
+  showToast('Operation removed.','');
+}
+function renderOperationTable(){
+  const tbody=document.getElementById('operation-tbody');
+  const empty=document.getElementById('operation-empty');
+  if(!operationsMaster.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  tbody.innerHTML=operationsMaster.map((o,i)=>{
+    const part=getProduct(o.partId);
+    const mach=getMachine(o.machineId);
+    return `<tr>
+      <td>${i+1}</td>
+      <td>${part?part.name:'—'}</td>
+      <td><strong>${o.opNo}</strong></td>
+      <td>${o.opName}</td>
+      <td><strong>${mach?mach.no:'—'}</strong></td>
+      <td>${mach?machineBadge(mach.type):'—'}</td>
+      <td>${o.setup||'—'}</td>
+      <td>${o.cycle||'—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteOperation('${o.id}')">🗑</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════
+// MASTERS — REJECTION REASONS
+// ═══════════════════════════════
+function addRejectionReason(){
+  const code=document.getElementById('rr-code').value.trim().toUpperCase();
+  const name=document.getElementById('rr-name').value.trim();
+  const cat=document.getElementById('rr-cat').value;
+  const machine=document.getElementById('rr-machine').value;
+  if(!code||!name||!cat){showToast('⚠️ Code, Reason and Category are required.','warning');return;}
+  if(rejectionReasonsMaster.some(r=>r.code===code)){showToast('⚠️ Code already exists.','warning');return;}
+  const id='RR'+String(masterIdCounters.RR++).padStart(3,'0');
+  rejectionReasonsMaster.push({id,code,name,cat,machine});
+  ['rr-code','rr-name'].forEach(x=>document.getElementById(x).value='');
+  document.getElementById('rr-cat').selectedIndex=0;
+  document.getElementById('rr-machine').selectedIndex=0;
+  renderReasonTable();
+  showToast(`✅ Rejection reason "${name}" added.`,'success');
+}
+function deleteReason(id){
+  rejectionReasonsMaster=rejectionReasonsMaster.filter(r=>r.id!==id);
+  renderReasonTable();
+  showToast('Reason removed.','');
+}
+function renderReasonTable(){
+  const tbody=document.getElementById('reason-tbody');
+  const empty=document.getElementById('reason-empty');
+  if(!rejectionReasonsMaster.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  tbody.innerHTML=rejectionReasonsMaster.map((r,i)=>`<tr>
+    <td>${i+1}</td>
+    <td><strong>${r.code}</strong></td>
+    <td>${r.name}</td>
+    <td><span style="background:var(--light-blue);padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">${r.cat}</span></td>
+    <td>${r.machine}</td>
+    <td><button class="btn btn-danger btn-sm" onclick="deleteReason('${r.id}')">🗑</button></td>
+  </tr>`).join('');
+}
+
+function switchMaster(tab){
+  ['machine','product','operation','reason'].forEach(t=>{
+    document.getElementById('mtab-'+t).classList.toggle('active',t===tab);
+    document.getElementById('mpanel-'+t).classList.toggle('active',t===tab);
+  });
+  if(tab==='operation'){refreshOperationPartDropdown();refreshOperationMachineDropdown();}
+}
+function refreshAllMasterTables(){
+  renderMachineTable();renderProductTable();renderOperationTable();renderReasonTable();
+}
+
+// ═══════════════════════════════
+// LOG NC FORM
+// ═══════════════════════════════
+function populateNCForm(){
+  const partSel=document.getElementById('f-part');
+  const cur=partSel.value;
+  partSel.innerHTML='<option value="">— Select Part from Master —</option>'+productsMaster.map(p=>`<option value="${p.id}" ${p.id===cur?'selected':''}>${p.name} (${p.drawing})</option>`).join('');
+  if(cur) onPartChange(); else { document.getElementById('f-operation').innerHTML='<option value="">— Select Part first —</option>'; }
+}
+function onPartChange(){
+  const partId=document.getElementById('f-part').value;
+  const part=getProduct(partId);
+  document.getElementById('f-drawing').value=part?part.drawing:'';
+  document.getElementById('f-customer').value=part?part.customer:'';
+  // populate operations for this part
+  const ops=operationsMaster.filter(o=>o.partId===partId);
+  const opSel=document.getElementById('f-operation');
+  opSel.innerHTML='<option value="">— Select Operation —</option>'+ops.map(o=>{
+    const m=getMachine(o.machineId);
+    return `<option value="${o.id}">${o.opNo} — ${o.opName} (${m?m.no:'?'})</option>`;
+  }).join('');
+  // clear machine fields
+  ['f-machine-no','f-machine-type','f-source'].forEach(x=>document.getElementById(x).value='');
+  // clear reasons and reload
+  populateReasonCheckboxes('');
+}
+function onOperationChange(){
+  const opId=document.getElementById('f-operation').value;
+  const op=getOperation(opId);
+  if(!op){['f-machine-no','f-machine-type','f-source'].forEach(x=>document.getElementById(x).value='');return;}
+  const mach=getMachine(op.machineId);
+  document.getElementById('f-machine-no').value=mach?mach.no:'—';
+  document.getElementById('f-machine-type').value=mach?mach.type:'—';
+  document.getElementById('f-source').value=mach&&mach.type==='Outsourcing'?'Outsourcing':'In-House';
+  populateReasonCheckboxes(mach?mach.type:'');
+}
+function populateReasonCheckboxes(machineType){
+  const container=document.getElementById('f-reasons');
+  // filter reasons applicable to this machine type
+  const applicable=rejectionReasonsMaster.filter(r=>r.machine==='All'||!machineType||r.machine===machineType);
+  if(!applicable.length){
+    container.innerHTML='<span class="multi-check-empty">No rejection reasons in master. Please add them in Masters → Rejection Reasons.</span>';
+    return;
+  }
+  container.innerHTML=applicable.map(r=>`<label><input type="checkbox" value="${r.name}"><span>${r.code}: ${r.name}</span></label>`).join('');
+}
+function calcNCPct(){
+  const total=parseFloat(document.getElementById('f-total-qty').value);
+  const nc=parseFloat(document.getElementById('f-nc-qty').value);
+  const el=document.getElementById('f-nc-pct');
+  if(total>0&&nc>=0&&!isNaN(total)&&!isNaN(nc)){
+    const pct=((nc/total)*100).toFixed(2);
+    el.value=pct+'%';
+    el.style.color=pct>10?'var(--accent)':pct>5?'var(--orange)':'var(--green)';
+  } else {el.value='';el.style.color='var(--navy)';}
+}
+function handlePhotos(input){
+  const preview=document.getElementById('photo-preview');
+  Array.from(input.files).forEach(file=>{
+    const reader=new FileReader();
+    reader.onload=e=>{const img=document.createElement('img');img.src=e.target.result;img.className='photo-thumb';preview.appendChild(img);};
+    reader.readAsDataURL(file);
+  });
+}
+function clearNCForm(){
+  document.getElementById('f-part').selectedIndex=0;
+  document.getElementById('f-operation').innerHTML='<option value="">— Select Part first —</option>';
+  ['f-drawing','f-machine-no','f-machine-type','f-source','f-total-qty','f-nc-qty','f-nc-pct','f-notes','f-email','f-raiser','f-customer'].forEach(x=>document.getElementById(x).value='');
+  document.getElementById('f-reasons').innerHTML='<span class="multi-check-empty">Please select a part and operation to load rejection reasons.</span>';
+  document.getElementById('photo-preview').innerHTML='';
+}
+function submitNC(){
+  const partId=document.getElementById('f-part').value;
+  const opId=document.getElementById('f-operation').value;
+  const totalQty=parseInt(document.getElementById('f-total-qty').value);
+  const ncQty=parseInt(document.getElementById('f-nc-qty').value);
+  const raiser=document.getElementById('f-raiser').value.trim();
+  if(!partId||!opId||!totalQty||isNaN(ncQty)||!raiser){showToast('⚠️ Please fill Part, Operation, Quantities and Raiser name.','warning');return;}
+  const reasons=Array.from(document.querySelectorAll('#f-reasons input:checked')).map(cb=>cb.value);
+  if(!reasons.length){showToast('⚠️ Select at least one rejection reason.','warning');return;}
+
+  const op=getOperation(opId);
+  const mach=getMachine(op.machineId);
+  const part=getProduct(partId);
+  const ncPct=parseFloat(((ncQty/totalQty)*100).toFixed(2));
+  const dateVal=document.getElementById('f-date').value||getToday();
+
+  const nc={
+    id:`NC-2026-${String(nextId++).padStart(3,'0')}`,
+    date:dateVal, partId, opId,
+    raiser, dept:document.getElementById('f-dept').value,
+    customer:part?part.customer:'',
+    totalQty, ncQty, ncPct, reasons,
+    notes:document.getElementById('f-notes').value,
+    email:document.getElementById('f-email').value,
+    fuDays:parseInt(document.getElementById('f-fu-days').value),
+    status:'Raised', stage:1,
+    ts:{raised:new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'}),approved:null,assigned:null,closed:null},
+    ca:''
+  };
+  ncRecords.unshift(nc);
+  addEmailLog(`📤 NC ${nc.id} raised — All departments notified. Follow-up every ${nc.fuDays} days.`);
+  clearNCForm();
+  showToast(`✅ NC ${nc.id} submitted successfully!`,'success');
+  setTimeout(()=>showPage('tracker'),1500);
+}
+
+// ═══════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════
+let charts={};
+function dc(name){if(charts[name]){charts[name].destroy();delete charts[name];}}
+function setDashMonth(){document.getElementById('dash-from').value=getMonthStart();document.getElementById('dash-to').value=getToday();renderDashboard();}
+function setDashAll(){document.getElementById('dash-from').value='';document.getElementById('dash-to').value='';renderDashboard();}
+
+function renderDashboard(){
+  const f=filterByDate(ncRecords,'dash-from','dash-to');
+  const total=f.length;
+  const avg=total?(f.reduce((s,r)=>s+r.ncPct,0)/total).toFixed(1):0;
+  const high=f.filter(r=>r.ncPct>10).length;
+  const open=f.filter(r=>r.stage<4).length;
+  const out=f.filter(r=>{const op=getOperation(r.opId);const m=op?getMachine(op.machineId):null;return m&&m.type==='Outsourcing';}).length;
+  document.getElementById('kpi-total').textContent=total;
+  document.getElementById('kpi-avg').textContent=avg+'%';
+  document.getElementById('kpi-high').textContent=high;
+  document.getElementById('kpi-open').textContent=open;
+  document.getElementById('kpi-out').textContent=out;
+
+  // Products chart
+  const parts=[...new Set(f.map(r=>r.partId))];
+  const partLabels=parts.map(id=>{const p=getProduct(id);return p?p.name.substring(0,20):'?';});
+  const partAvgs=parts.map(id=>{const recs=f.filter(r=>r.partId===id);return+(recs.reduce((s,r)=>s+r.ncPct,0)/recs.length).toFixed(1);});
+  dc('products');
+  charts.products=new Chart(document.getElementById('chartProducts'),{type:'bar',data:{labels:partLabels,datasets:[{label:'Avg NC%',data:partAvgs,backgroundColor:partAvgs.map(v=>v>10?'#E84A4A':v>5?'#F39C12':'#27AE60'),borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
+
+  // Causes chart
+  const cc={};
+  f.forEach(r=>r.reasons.forEach(reason=>{cc[reason]=(cc[reason]||0)+1;}));
+  dc('causes');
+  charts.causes=new Chart(document.getElementById('chartCauses'),{type:'doughnut',data:{labels:Object.keys(cc),datasets:[{data:Object.values(cc),backgroundColor:['#E84A4A','#2E5EAA','#F39C12','#27AE60','#1B3A6B','#8E44AD','#16A085','#E67E22'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11}}}}}});
+
+  // Trend
+  const months=['May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr'];
+  const counts=[8,12,9,15,10,7,11,13,9,10,11,ncRecords.filter(r=>r.date>='2026-04-01').length];
+  dc('trend');
+  charts.trend=new Chart(document.getElementById('chartTrend'),{type:'line',data:{labels:months,datasets:[{label:'NCs',data:counts,borderColor:'#2E5EAA',backgroundColor:'rgba(46,94,170,.08)',borderWidth:2.5,pointBackgroundColor:'#1B3A6B',pointRadius:4,fill:true,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+
+  // Machine chart
+  const mtypes=['VMC','HMC','Turning','Grinding','Outsourcing'];
+  const mcounts=mtypes.map(mt=>f.filter(r=>{const op=getOperation(r.opId);const m=op?getMachine(op.machineId):null;return m&&m.type===mt;}).length);
+  dc('machine');
+  charts.machine=new Chart(document.getElementById('chartMachine'),{type:'bar',data:{labels:mtypes,datasets:[{label:'NC Count',data:mcounts,backgroundColor:['#1565C0','#2E7D32','#E65100','#F57F17','#6A1B9A'],borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+
+  // Recent table
+  const tbody=document.getElementById('dash-tbody');
+  tbody.innerHTML=f.slice(0,8).map(r=>{
+    const part=getProduct(r.partId);
+    const op=getOperation(r.opId);
+    const mach=op?getMachine(op.machineId):null;
+    const pc=r.ncPct>10?'pct-high':r.ncPct>5?'pct-med':'pct-low';
+    return `<tr style="cursor:pointer" onclick="openModal('${r.id}')">
+      <td><strong>${r.id}</strong></td><td>${r.date}</td>
+      <td>${part?part.name:'—'}</td>
+      <td>${op?`${op.opNo}: ${op.opName}`:'—'}</td>
+      <td>${mach?machineBadge(mach.type):'—'}<br><span style="font-size:11px;color:var(--muted)">${mach?mach.no:''}</span></td>
+      <td class="${pc}">${r.ncPct}%</td>
+      <td style="font-size:12px">${r.reasons.join(', ')}</td>
+      <td>${stageBadge(r.status,r.stage)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════
+// TRACKER
+// ═══════════════════════════════
+function clearTrackerDates(){document.getElementById('tr-from').value='';document.getElementById('tr-to').value='';renderTracker();}
+function renderTracker(){
+  // Populate filter dropdowns
+  const partSel=document.getElementById('tr-part');
+  const opSel=document.getElementById('tr-op');
+  const curPart=partSel.value, curOp=opSel.value;
+  partSel.innerHTML='<option value="">All Parts</option>'+productsMaster.map(p=>`<option value="${p.id}" ${p.id===curPart?'selected':''}>${p.name}</option>`).join('');
+  opSel.innerHTML='<option value="">All Operations</option>'+[...new Set(operationsMaster.map(o=>o.opNo))].sort().map(no=>`<option ${no===curOp?'selected':''}>${no}</option>`).join('');
+
+  let recs=filterByDate(ncRecords,'tr-from','tr-to');
+  const status=document.getElementById('tr-status').value;
+  const mtype=document.getElementById('tr-machine-type').value;
+  const part=partSel.value;
+  const opNo=opSel.value;
+
+  recs=recs.filter(r=>{
+    if(status&&r.status!==status) return false;
+    if(part&&r.partId!==part) return false;
+    const op=getOperation(r.opId);
+    if(opNo&&op&&op.opNo!==opNo) return false;
+    if(mtype){const m=op?getMachine(op.machineId):null;if(!m||m.type!==mtype) return false;}
+    return true;
+  });
+
+  // defect summary bar
+  const cc={};
+  recs.forEach(r=>r.reasons.forEach(reason=>{cc[reason]=(cc[reason]||0)+1;}));
+  const bar=document.getElementById('defect-summary-bar');
+  const tags=document.getElementById('defect-tags');
+  if(recs.length){
+    bar.style.display='block';
+    tags.innerHTML=Object.entries(cc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span style="background:white;border:1px solid var(--border);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600">${k}: <strong>${v}</strong></span>`).join('');
+  } else bar.style.display='none';
+
+  const tbody=document.getElementById('tracker-tbody');
+  const empty=document.getElementById('tracker-empty');
+  if(!recs.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+
+  tbody.innerHTML=recs.map(r=>{
+    const part=getProduct(r.partId);
+    const op=getOperation(r.opId);
+    const mach=op?getMachine(op.machineId):null;
+    const pc=r.ncPct>10?'pct-high':r.ncPct>5?'pct-med':'pct-low';
+    const daysOpen=r.stage<4?daysBetween(r.date):'—';
+    const dc2=typeof daysOpen==='number'&&daysOpen>14?'pct-high':typeof daysOpen==='number'&&daysOpen>7?'pct-med':'';
+    return `<tr style="cursor:pointer" onclick="openModal('${r.id}')">
+      <td><strong>${r.id}</strong></td><td>${r.date}</td>
+      <td>${part?part.name:'—'}</td>
+      <td style="font-family:monospace;font-size:11px">${part?part.drawing:'—'}</td>
+      <td><strong>${op?op.opNo:'—'}</strong></td>
+      <td>${op?op.opName:'—'}</td>
+      <td><strong>${mach?mach.no:'—'}</strong></td>
+      <td>${mach?machineBadge(mach.type):'—'}</td>
+      <td>${r.totalQty.toLocaleString()}</td>
+      <td>${r.ncQty.toLocaleString()}</td>
+      <td class="${pc}">${r.ncPct}%</td>
+      <td style="font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.reasons.join(', ')}</td>
+      <td style="font-size:12px">${r.raiser}</td>
+      <td>${stageBadge(r.status,r.stage)}</td>
+      <td class="${dc2}">${typeof daysOpen==='number'?daysOpen+'d':'<span style="color:var(--green);font-weight:700">Closed</span>'}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();openModal('${r.id}')">View →</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════
+// SOURCE DASHBOARD
+// ═══════════════════════════════
+function clearSrcDates(){document.getElementById('src-from').value='';document.getElementById('src-to').value='';renderSource();}
+function renderSource(){
+  const f=filterByDate(ncRecords,'src-from','src-to');
+  const getType=r=>{const op=getOperation(r.opId);const m=op?getMachine(op.machineId):null;return m?m.type:'';};
+  const ih=f.filter(r=>getType(r)!=='Outsourcing');
+  const os=f.filter(r=>getType(r)==='Outsourcing');
+
+  const set=(id,val)=>document.getElementById(id).textContent=val;
+  set('ih-total',ih.length);
+  set('ih-avg',ih.length?(ih.reduce((s,r)=>s+r.ncPct,0)/ih.length).toFixed(1)+'%':'—');
+  set('ih-open',ih.filter(r=>r.stage<4).length);
+  set('ih-closed',ih.filter(r=>r.stage===4).length);
+  set('os-total',os.length);
+  set('os-avg',os.length?(os.reduce((s,r)=>s+r.ncPct,0)/os.length).toFixed(1)+'%':'—');
+  set('os-open',os.filter(r=>r.stage<4).length);
+  set('os-closed',os.filter(r=>r.stage===4).length);
+
+  dc('srcCount');
+  charts.srcCount=new Chart(document.getElementById('chartSrcCount'),{type:'bar',data:{labels:['In-House','Outsourcing'],datasets:[{label:'NC Count',data:[ih.length,os.length],backgroundColor:['#1565C0','#6A1B9A'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+
+  const ihAvg=ih.length?+(ih.reduce((s,r)=>s+r.ncPct,0)/ih.length).toFixed(1):0;
+  const osAvg=os.length?+(os.reduce((s,r)=>s+r.ncPct,0)/os.length).toFixed(1):0;
+  dc('srcPct');
+  charts.srcPct=new Chart(document.getElementById('chartSrcPct'),{type:'bar',data:{labels:['In-House','Outsourcing'],datasets:[{label:'Avg NC%',data:[ihAvg,osAvg],backgroundColor:['#1565C0','#6A1B9A'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,title:{display:true,text:'Avg NC%'}}}}});
+
+  document.getElementById('src-tbody').innerHTML=f.map(r=>{
+    const part=getProduct(r.partId);
+    const op=getOperation(r.opId);
+    const mach=op?getMachine(op.machineId):null;
+    const src=mach&&mach.type==='Outsourcing'?'<span style="background:#F3E5F5;color:#6A1B9A;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700">📦 Outsource</span>':'<span style="background:#E3F2FD;color:#1565C0;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700">🏭 In-House</span>';
+    const pc=r.ncPct>10?'pct-high':r.ncPct>5?'pct-med':'pct-low';
+    return `<tr style="cursor:pointer" onclick="openModal('${r.id}')"><td><strong>${r.id}</strong></td><td>${r.date}</td><td>${part?part.name:'—'}</td><td>${op?op.opNo:'—'}</td><td>${mach?mach.no:'—'}</td><td>${src}</td><td class="${pc}">${r.ncPct}%</td><td style="font-size:12px">${r.reasons.join(', ')}</td><td>${stageBadge(r.status,r.stage)}</td></tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════
+// FOLLOW-UP
+// ═══════════════════════════════
+function renderFollowup(){
+  const first=parseInt(document.getElementById('cfg-first').value)||3;
+  const second=parseInt(document.getElementById('cfg-second').value)||7;
+  const escalate=parseInt(document.getElementById('cfg-escalate').value)||14;
+  const open=ncRecords.filter(r=>r.stage<4);
+  const listEl=document.getElementById('fu-list');
+  const emptyEl=document.getElementById('fu-empty');
+
+  let items=open.map(r=>{
+    const days=daysBetween(r.date);
+    const op=getOperation(r.opId);
+    const mach=op?getMachine(op.machineId):null;
+    const part=getProduct(r.partId);
+    let cls='',label='',emoji='🟢';
+    if(days>=escalate){cls='overdue';label=`ESCALATE — ${days} days open`;emoji='🚨';}
+    else if(days>=second){cls='overdue';label=`2nd Reminder needed — ${days} days`;emoji='🔴';}
+    else if(days>=first){cls='due-soon';label=`1st Reminder due — ${days} days`;emoji='🟠';}
+    else{cls='';label=`Within grace period — ${days} days`;emoji='🟢';}
+    return {r,days,cls,label,emoji,part,mach,op};
+  }).sort((a,b)=>b.days-a.days);
+
+  const pending=items.filter(i=>i.cls==='overdue'||i.cls==='due-soon');
+  document.getElementById('bell-count').textContent=pending.length;
+  document.getElementById('bell-count').style.display=pending.length?'flex':'none';
+  document.getElementById('fu-title').textContent=`⚠️ Pending Follow-ups (${pending.length} need action)`;
+
+  if(!items.length){listEl.innerHTML='';emptyEl.style.display='block';return;}
+  emptyEl.style.display='none';
+  listEl.innerHTML=items.map(({r,days,cls,label,emoji,part,mach,op})=>`
+    <div class="fu-item ${cls}">
+      <div style="font-size:24px">${emoji}</div>
+      <div class="fu-info">
+        <div class="fu-ncid">${r.id} — ${part?part.name:'?'}</div>
+        <div class="fu-detail">${label} · Status: ${r.status}</div>
+        <div class="fu-detail">Op: ${op?op.opNo+' '+op.opName:'—'} · Machine: ${mach?mach.no:'—'} · ${r.email||'No email set'}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+        <div class="fu-days ${cls}">${days}d</div>
+        ${cls?`<button class="btn btn-sm btn-warning" onclick="sendFollowupEmail('${r.id}')">📤 Send</button>`:''}
+      </div>
+    </div>`).join('');
+}
+function sendFollowupEmail(id){
+  const r=ncRecords.find(x=>x.id===id);
+  if(!r) return;
+  const to=r.email||'(no email set)';
+  addEmailLog(`📤 Follow-up sent to ${to} for ${id} (${daysBetween(r.date)} days open · ${r.status})`);
+  showToast(`📧 Follow-up sent for ${id}`,'success');
+}
+function sendAllPending(){
+  const first=parseInt(document.getElementById('cfg-first').value)||3;
+  const pending=ncRecords.filter(r=>r.stage<4&&daysBetween(r.date)>=first);
+  if(!pending.length){showToast('✅ No pending follow-ups at this time.','success');return;}
+  pending.forEach(r=>{addEmailLog(`📤 Auto follow-up sent for ${r.id} (${daysBetween(r.date)} days open) to ${r.email||'no email'}`);});
+  showToast(`📧 ${pending.length} follow-up(s) triggered.`,'success');
+  renderFollowup();
+}
+
+// ═══════════════════════════════
+// MODAL
+// ═══════════════════════════════
+function openModal(id){
+  const r=ncRecords.find(x=>x.id===id);
+  if(!r) return;
+  const part=getProduct(r.partId);
+  const op=getOperation(r.opId);
+  const mach=op?getMachine(op.machineId):null;
+  document.getElementById('modal-title').textContent=`${r.id} — ${part?part.name:'?'}`;
+
+  const stages=[
+    {label:'NC Raised',sub:r.ts.raised?`By ${r.raiser} · ${r.ts.raised}`:'Pending',done:r.stage>=1,action:null},
+    {label:'QC Approved',sub:r.ts.approved?`Approved · ${r.ts.approved}`:'Awaiting QC',done:r.stage>=2,action:r.stage===1?{text:'Approve NC',fn:`advanceStage('${id}',2)`}:null},
+    {label:'Corrective Action Assigned',sub:r.ts.assigned?`${r.ca||'Assigned'} · ${r.ts.assigned}`:'Awaiting',done:r.stage>=3,action:r.stage===2?{text:'Assign Action',fn:`assignAction('${id}')`}:null},
+    {label:'Closed',sub:r.ts.closed?`Closed · ${r.ts.closed}`:'Awaiting sign-off',done:r.stage>=4,action:r.stage===3?{text:'Close NC',fn:`advanceStage('${id}',4)`}:null},
+  ];
+  const steps=stages.map((s,i)=>{
+    const cc=s.done?'s-done':(s.action?'s-active':'s-pending');
+    const btn=s.action?`<div style="margin-top:8px"><button class="btn btn-success btn-sm" onclick="${s.action.fn}">${s.action.text}</button></div>`:'';
+    return `<div class="wf-step"><div class="step-circle ${cc}">${s.done?'✓':(i+1)}</div><div class="step-body"><div class="step-title">${s.label}</div><div class="step-meta">${s.sub}</div>${btn}</div></div>`;
+  }).join('');
+
+  document.getElementById('modal-body').innerHTML=`
+    <div class="detail-grid">
+      <div><div class="dl">Part</div><div class="dv">${part?part.name:'—'}</div></div>
+      <div><div class="dl">Drawing No.</div><div class="dv" style="font-family:monospace">${part?part.drawing:'—'}</div></div>
+      <div><div class="dl">Operation</div><div class="dv">${op?`${op.opNo} — ${op.opName}`:'—'}</div></div>
+      <div><div class="dl">Date</div><div class="dv">${r.date}</div></div>
+      <div><div class="dl">Machine No.</div><div class="dv"><strong>${mach?mach.no:'—'}</strong></div></div>
+      <div><div class="dl">Machine Type</div><div class="dv">${mach?machineBadge(mach.type):'—'}</div></div>
+      <div><div class="dl">Source</div><div class="dv">${mach&&mach.type==='Outsourcing'?'📦 Outsourcing':'🏭 In-House'}</div></div>
+      <div><div class="dl">Customer</div><div class="dv">${r.customer||'—'}</div></div>
+      <div><div class="dl">Total Qty</div><div class="dv">${r.totalQty.toLocaleString()}</div></div>
+      <div><div class="dl">NC Qty</div><div class="dv">${r.ncQty.toLocaleString()}</div></div>
+      <div><div class="dl">NC%</div><div class="dv ${r.ncPct>10?'pct-high':r.ncPct>5?'pct-med':'pct-low'}" style="font-size:22px;font-weight:800">${r.ncPct}%</div></div>
+      <div><div class="dl">Days Open</div><div class="dv">${r.stage===4?'<span style="color:var(--green);font-weight:700">Closed</span>':daysBetween(r.date)+' days'}</div></div>
+    </div>
+    <div style="margin-bottom:14px"><div class="dl">Rejection Reason(s)</div><div class="dv">${r.reasons.join(' · ')}</div></div>
+    ${r.notes?`<div style="margin-bottom:16px"><div class="dl">Notes</div><div class="dv">${r.notes}</div></div>`:''}
+    <div style="font-weight:700;font-size:13px;color:var(--navy);margin-bottom:12px;padding-top:12px;border-top:1px solid var(--border)">Approval Workflow</div>
+    <div class="wf-steps">${steps}</div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+      <button class="btn btn-warning btn-sm" onclick="sendFollowupEmail('${id}');closeModal()">📤 Send Follow-up Now</button>
+    </div>`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+function advanceStage(id,stage){
+  const r=ncRecords.find(x=>x.id===id);if(!r) return;
+  r.stage=stage;
+  const now=new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'});
+  if(stage===2){r.status='QC Approved';r.ts.approved=now;addEmailLog(`✅ ${id} QC Approved. Departments notified.`);showToast(`✅ ${id} QC Approved.`,'success');}
+  if(stage===4){r.status='Closed';r.ts.closed=now;addEmailLog(`🎉 ${id} closed. Audit trail saved.`);showToast(`🎉 ${id} closed.`,'success');}
+  closeModal();renderTracker();
+}
+function assignAction(id){
+  const action=prompt('Enter corrective action:');if(!action) return;
+  const r=ncRecords.find(x=>x.id===id);
+  r.stage=3;r.status='Action Assigned';r.ca=action;
+  r.ts.assigned=new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'});
+  addEmailLog(`⚙️ Corrective action assigned for ${id}: "${action}"`);
+  showToast(`⚙️ Action assigned for ${id}.`,'success');
+  closeModal();renderTracker();
+}
+
+// CSV Export
+function exportCSV(){
+  const h=['NC ID','Date','Part','Drawing','Op No','Operation','Machine No','Machine Type','Source','Total Qty','NC Qty','NC%','Reasons','Raised By','Status'];
+  const rows=ncRecords.map(r=>{
+    const part=getProduct(r.partId);
+    const op=getOperation(r.opId);
+    const mach=op?getMachine(op.machineId):null;
+    return [r.id,r.date,part?part.name:'',part?part.drawing:'',op?op.opNo:'',op?op.opName:'',mach?mach.no:'',mach?mach.type:'',mach&&mach.type==='Outsourcing'?'Outsourcing':'In-House',r.totalQty,r.ncQty,r.ncPct,r.reasons.join(';'),r.raiser,r.status];
+  });
+  const csv=[h,...rows].map(row=>row.map(v=>`"${v}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`ISC_NC_${getToday()}.csv`;a.click();
+  showToast('⬇️ Exported to CSV','success');
+}
+
+// ═══════════════════════════════
+// INIT
+// ═══════════════════════════════
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('f-date').value=getToday();
+  document.getElementById('dash-from').value=getMonthStart();
+  document.getElementById('dash-to').value=getToday();
+  document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay')) closeModal();});
+  refreshAllMasterTables();
+  renderDashboard();
+  // auto-check follow-ups
+  setTimeout(()=>{
+    const first=parseInt(document.getElementById('cfg-first').value)||3;
+    const esc=parseInt(document.getElementById('cfg-escalate').value)||14;
+    ncRecords.filter(r=>r.stage<4&&daysBetween(r.date)>=esc).forEach(r=>addEmailLog(`🚨 ESCALATION: ${r.id} is ${daysBetween(r.date)} days old — Manager notified`));
+    ncRecords.filter(r=>r.stage<4&&daysBetween(r.date)>=first&&daysBetween(r.date)<esc).forEach(r=>addEmailLog(`📤 Auto reminder sent for ${r.id} (${daysBetween(r.date)} days open)`));
+    renderFollowup();
+  },600);
+});
+</script>
+</body>
+</html>

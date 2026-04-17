@@ -64,13 +64,31 @@ Open it and start entering data!
 
 ---
 
+## Default User Credentials
+
+Log in with one of these pre-seeded accounts:
+
+| Role               | Username      | Password    | Access                                    |
+|--------------------|---------------|-------------|-------------------------------------------|
+| Administrator      | `admin`       | `Admin@123` | Masters (machines, products, operations, reasons) |
+| QC Manager         | `qcmanager`   | `QC@123`    | Dashboard, Log NC, Tracker, Follow-ups    |
+| Production Manager | `prodmanager` | `Prod@123`  | NC Tracker (assign corrective actions)    |
+| QC Approver        | `qcapprover`  | `Appr@123`  | Dashboard, Tracker (approve & close NCs)  |
+
+> Change passwords after first login by editing the database directly, or ask your developer to add a change-password screen.
+
+---
+
 ## First steps in the app
 
-1. Go to **Masters → Machine Master** — add your machines (VMC-001, TRN-001, etc.)
+1. Sign in as **admin** → Go to **Masters → Machine Master** — add your machines (VMC-001, TRN-001, etc.)
 2. Go to **Masters → Product Master** — add your parts and drawing numbers
 3. Go to **Masters → Operation Sequence** — link Op10, Op20… to machines for each part
 4. Go to **Masters → Rejection Reasons** — add MR, DOS, POR, etc.
-5. Go to **Log NC** — now you can raise your first NC
+5. Sign in as **qcmanager** → Go to **Log NC** — raise your first NC
+6. Sign in as **qcapprover** → Go to **NC Tracker** — approve the NC
+7. Sign in as **prodmanager** → Go to **NC Tracker** — assign a corrective action
+8. Sign in as **qcapprover** → Close the NC
 
 ---
 
