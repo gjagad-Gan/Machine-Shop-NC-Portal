@@ -146,6 +146,27 @@ tr:hover td{background:#f7f9ff;}
 .photo-upload input{display:none;}
 .photo-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
 .photo-thumb{width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid var(--border);}
+/* 8D MODAL */
+.d8-tabs{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:20px;padding-bottom:0;}
+.d8-tab{padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;border-radius:6px 6px 0 0;border:1.5px solid var(--border);border-bottom:none;background:var(--lb);color:var(--muted);transition:all .15s;}
+.d8-tab:hover{background:#d8e4f5;color:var(--navy);}
+.d8-tab.active{background:var(--navy);color:white;border-color:var(--navy);}
+.d8-tab-bar{border-bottom:2px solid var(--navy);margin-bottom:20px;}
+.d8-panel{display:none;}.d8-panel.active{display:block;}
+.d8-section{border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:16px;background:#fafbff;}
+.d8-section-title{font-size:13px;font-weight:800;color:var(--navy);margin-bottom:14px;display:flex;align-items:center;gap:9px;}
+.d8-badge{background:var(--navy);color:white;border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;}
+.d8-badge.done{background:var(--green);}
+.d8-badge.partial{background:var(--orange);}
+.d8-why-chain{display:flex;flex-direction:column;gap:0;}
+.d8-why-row{display:flex;align-items:center;gap:10px;position:relative;}
+.d8-why-row:not(:last-child)::after{content:'↓';position:absolute;left:13px;top:100%;font-size:16px;color:var(--border);z-index:1;}
+.d8-why-label{width:56px;font-size:11px;font-weight:700;color:var(--muted);flex-shrink:0;padding-top:10px;}
+.d8-why-input{flex:1;margin-bottom:10px;}
+.d8-summary-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
+.d8-pill{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;background:var(--lb);color:var(--muted);border:1px solid var(--border);}
+.d8-pill.filled{background:#e8f5e9;color:#1b5e20;border-color:#a5d6a7;}
+.d8-pill.empty{background:#fff3e0;color:#e65100;border-color:#ffcc80;}
 /* LOGIN SCREEN */
 #login-screen{position:fixed;inset:0;background:linear-gradient(135deg,var(--navy) 0%,var(--blue) 100%);z-index:999;display:flex;align-items:center;justify-content:center;}
 .login-card{background:white;border-radius:16px;padding:40px 36px;width:380px;box-shadow:0 16px 60px rgba(0,0,0,.3);}
@@ -581,6 +602,20 @@ tr:hover td{background:#f7f9ff;}
   <div class="modal">
     <div class="modal-hdr"><h3 id="modal-title">NC Details</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
     <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- 8D REPORT MODAL -->
+<div class="modal-overlay" id="eightd-modal-overlay">
+  <div class="modal" style="max-width:880px">
+    <div class="modal-hdr" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5EAA 100%)">
+      <div>
+        <h3 id="eightd-modal-title" style="font-size:16px">8D Problem Solving Report</h3>
+        <div id="eightd-modal-sub" style="font-size:11px;opacity:.7;margin-top:2px"></div>
+      </div>
+      <button class="modal-close" onclick="close8DModal()">✕</button>
+    </div>
+    <div class="modal-body" id="eightd-modal-body" style="padding:20px"></div>
   </div>
 </div>
 
@@ -1283,17 +1318,43 @@ async function openModal(id) {
     const canApprove = currentUser && ['qc_manager','qc_approver'].includes(currentUser.role);
     const canAssign  = currentUser && ['prod_manager'].includes(currentUser.role);
     const canClose   = currentUser && ['qc_approver','qc_manager'].includes(currentUser.role);
+
+    // Load 8D data alongside NC details
+    let d8 = null;
+    try { d8 = await get('/api/ncrs/'+id+'/8d'); } catch(e) { /* ignore */ }
+    const has8D = d8 && (d8.d5_action || d8.d1_team_lead || d8.d4_root_cause);
+
     const stages = [
       { label:'NC Raised', sub: r.raised_at ? `By ${r.raiser} · ${new Date(r.raised_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Pending', done:r.stage>=1, action:null },
-      { label:'QC Approved', sub: r.approved_at ? `Approved · ${new Date(r.approved_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting QC approval', done:r.stage>=2, action:(r.stage===1&&canApprove)?{text:'Approve NC',fn:`approveNC(${id})`}:null },
-      { label:'Corrective Action Assigned', sub: r.assigned_at ? `${r.corrective_action||'Assigned'} · ${new Date(r.assigned_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting assignment', done:r.stage>=3, action:(r.stage===2&&canAssign)?{text:'Assign Corrective Action',fn:`assignNC(${id})`}:null },
-      { label:'Closed', sub: r.closed_at ? `Closed · ${new Date(r.closed_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting sign-off', done:r.stage>=4, action:(r.stage===3&&canClose)?{text:'Close NC',fn:`closeNC(${id})`}:null },
+      { label:'QC Approved', sub: r.approved_at ? `Approved · ${new Date(r.approved_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting QC approval', done:r.stage>=2, action:(r.stage===1&&canApprove)?{text:'✔ Approve NC',fn:`approveNC(${id})`}:null },
+      {
+        label:'8D Corrective Action Assigned',
+        sub: r.assigned_at
+          ? `${d8&&d8.d5_action ? d8.d5_action.substring(0,80)+'…' : (r.corrective_action||'Assigned')} · ${new Date(r.assigned_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}`
+          : has8D ? '8D report in progress — D5 required to advance'
+          : 'Awaiting 8D corrective action',
+        done:r.stage>=3,
+        action:(r.stage===2&&canAssign)?{text:'📋 Fill 8D Report & Assign',fn:`assignNC(${id})`}:null,
+        extra8d: has8D
+      },
+      { label:'Closed', sub: r.closed_at ? `Closed · ${new Date(r.closed_at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}` : 'Awaiting sign-off', done:r.stage>=4, action:(r.stage===3&&canClose)?{text:'✅ Close NC',fn:`closeNC(${id})`}:null },
     ];
     const steps = stages.map((s,i) => {
       const cc = s.done?'s-done':(s.action?'s-active':'s-pending');
-      const btn = s.action?`<div style="margin-top:8px"><button class="btn btn-success btn-sm" onclick="${s.action.fn}">${s.action.text}</button></div>`:'';
+      const btn = s.action?`<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-success btn-sm" onclick="${s.action.fn}">${s.action.text}</button>${s.extra8d?`<button class="btn btn-outline btn-sm" onclick="open8DModal(${id},true)">📄 View 8D Draft</button>`:''}</div>`
+        : (s.extra8d&&s.done)?`<div style="margin-top:8px"><button class="btn btn-outline btn-sm" onclick="open8DModal(${id},false)">📋 Edit 8D Report</button></div>`
+        : '';
       return `<div class="wf-step"><div class="step-circle ${cc}">${s.done?'✓':(i+1)}</div><div class="step-body"><div class="step-title">${s.label}</div><div class="step-meta">${s.sub}</div>${btn}</div></div>`;
     }).join('');
+
+    // 8D status pills
+    const d8Status = d8 ? ['D1','D2','D3','D4','D5','D6','D7','D8'].map((d,i) => {
+      const checks = [
+        d8.d1_team_lead, d8.d2_what, d8.d3_action, d8.d4_root_cause,
+        d8.d5_action, d8.d6_verification, d8.d7_system_changes, d8.d8_signed_off_by
+      ];
+      return `<span class="d8-pill ${checks[i]?'filled':'empty'}">${d} ${checks[i]?'✓':'○'}</span>`;
+    }).join('') : '<span style="font-size:12px;color:var(--muted)">No 8D report created yet</span>';
 
     document.getElementById('modal-body').innerHTML = `
       <div class="detail-grid">
@@ -1312,7 +1373,16 @@ async function openModal(id) {
       </div>
       <div style="margin-bottom:14px"><div class="dl">Rejection Reason(s)</div><div class="dv">${(r.reasons||[]).join(' · ')}</div></div>
       ${r.notes?`<div style="margin-bottom:16px"><div class="dl">Notes</div><div class="dv">${r.notes}</div></div>`:''}
-      <div style="font-weight:700;font-size:13px;color:var(--navy);margin-bottom:12px;padding-top:12px;border-top:1px solid var(--border)">Approval Workflow</div>
+
+      <div style="background:var(--lb);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:6px">📋 8D Report Status</div>
+          <div class="d8-summary-bar">${d8Status}</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="open8DModal(${id}, ${r.stage>=3&&!canAssign})">${has8D?'📋 Open 8D Report':'📋 Start 8D Report'}</button>
+      </div>
+
+      <div style="font-weight:700;font-size:13px;color:var(--navy);margin-bottom:12px;padding-top:4px;border-top:1px solid var(--border)">Approval Workflow</div>
       <div class="wf">${steps}</div>
       <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
         <button class="btn btn-warn btn-sm" onclick="sendFollowup('${r.nc_number}','${r.email||''}');closeModal()">📤 Send Follow-up Now</button>
@@ -1331,14 +1401,9 @@ async function approveNC(id) {
   } catch (e) { toast('❌ '+e.message,'err'); }
 }
 async function assignNC(id) {
-  const action = prompt('Enter corrective action description:');
-  if (!action) return;
-  try {
-    await put('/api/ncrs/'+id+'/assign', { corrective_action: action });
-    toast('⚙️ Corrective action assigned', 'ok');
-    addEmailLog(`⚙️ NC #${id} — Corrective action assigned: "${action}"`);
-    closeModal(); loadTracker();
-  } catch (e) { toast('❌ '+e.message,'err'); }
+  // Open the full 8D modal instead of a simple prompt
+  closeModal();
+  await open8DModal(id, false);
 }
 async function closeNC(id) {
   try {
@@ -1350,6 +1415,276 @@ async function closeNC(id) {
 }
 
 // ═══════════════════════════════════════
+// 8D REPORT MODAL
+// ═══════════════════════════════════════
+let current8dNcId  = null;
+let current8dStage = 1;
+
+async function open8DModal(ncId, readonly) {
+  current8dNcId = ncId;
+  document.getElementById('eightd-modal-overlay').classList.add('open');
+  document.getElementById('eightd-modal-body').innerHTML = '<div class="loading-overlay"><div class="spinner"></div> Loading 8D Report…</div>';
+
+  try {
+    const [r, d8raw] = await Promise.all([
+      get('/api/ncrs/' + ncId),
+      get('/api/ncrs/' + ncId + '/8d').catch(() => null)
+    ]);
+    const d8 = d8raw || {};
+    current8dStage = r.stage;
+
+    // Determine if editable: prod_manager can always edit; others read-only
+    const canEdit = currentUser && (currentUser.role === 'prod_manager' || currentUser.role === 'qc_manager' || currentUser.role === 'admin');
+    const ro  = (!canEdit || readonly) ? 'readonly' : '';
+    const dis = (!canEdit || readonly) ? 'disabled' : '';
+
+    document.getElementById('eightd-modal-title').textContent = `8D Report — ${r.nc_number}`;
+    document.getElementById('eightd-modal-sub').textContent   = `${r.part_name||''} · ${r.op_no||''} ${r.op_name||''} · ${r.date} · NC: ${r.nc_pct}%`;
+
+    const v = (key, fallback='') => (d8[key] != null ? String(d8[key]) : fallback);
+    const sel = (key, opt) => opt === v(key, 'Open') ? 'selected' : '';
+
+    document.getElementById('eightd-modal-body').innerHTML = `
+      <!-- Tab bar -->
+      <div class="d8-tab-bar">
+        <div class="d8-tabs" id="d8-tab-row">
+          ${['D1 Team','D2 Problem','D3 Contain','D4 Root Cause','D5 Action','D6 Verify','D7 Prevent','D8 Close'].map((lbl,i)=>`
+            <button class="d8-tab${i===0?' active':''}" onclick="switch8DTab('d${i+1}')" id="d8tab-d${i+1}">${lbl}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <!-- D1: Team -->
+      <div class="d8-panel active" id="dp-d1">
+        <div class="d8-section">
+          <div class="d8-section-title"><span class="d8-badge${v('d1_team_lead')?' done':''}">D1</span> Team Formation</div>
+          <div class="fg">
+            <div class="fgrp"><label class="flabel">Team Lead <span class="req">*</span></label>
+              <input class="fctl" id="d8-d1_team_lead" value="${v('d1_team_lead')}" ${ro} placeholder="e.g. R. Chandra, QC Supervisor"></div>
+            <div class="fgrp"><label class="flabel">Champion / Sponsor</label>
+              <input class="fctl" id="d8-d1_champion" value="${v('d1_champion')}" ${ro} placeholder="e.g. Plant Manager"></div>
+            <div class="fgrp full"><label class="flabel">Team Members &amp; Roles</label>
+              <textarea class="fctl" id="d8-d1_team_members" rows="3" ${ro} placeholder="Name — Role&#10;e.g. S. Kumar — Production Engineer&#10;M. Raj — QC Inspector">${v('d1_team_members')}</textarea></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D2: Problem Description -->
+      <div class="d8-panel" id="dp-d2">
+        <div class="d8-section">
+          <div class="d8-section-title"><span class="d8-badge${v('d2_what')?' done':''}">D2</span> Problem Description — 5W2H</div>
+          <div class="fg">
+            <div class="fgrp full"><label class="flabel">What is the defect / non-conformance? <span class="req">*</span></label>
+              <textarea class="fctl" id="d8-d2_what" rows="3" ${ro} placeholder="Describe the defect clearly — dimension out of spec, surface finish reject, wrong material, etc.">${v('d2_what')}</textarea></div>
+            <div class="fgrp"><label class="flabel">When was it first noticed?</label>
+              <textarea class="fctl" id="d8-d2_when" rows="2" ${ro} placeholder="Date, shift, batch number, inspection stage…">${v('d2_when')}</textarea></div>
+            <div class="fgrp"><label class="flabel">Where was it found?</label>
+              <textarea class="fctl" id="d8-d2_where" rows="2" ${ro} placeholder="Operation, machine, inspection point, customer end…">${v('d2_where')}</textarea></div>
+            <div class="fgrp"><label class="flabel">Who found it / is affected?</label>
+              <textarea class="fctl" id="d8-d2_who" rows="2" ${ro} placeholder="QC inspector name, customer, operator, department…">${v('d2_who')}</textarea></div>
+            <div class="fgrp"><label class="flabel">How many / How much?</label>
+              <textarea class="fctl" id="d8-d2_how_many" rows="2" ${ro} placeholder="Quantity rejected, NC%, estimated cost impact, batches affected…">${v('d2_how_many')}</textarea></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D3: Interim Containment -->
+      <div class="d8-panel" id="dp-d3">
+        <div class="d8-section">
+          <div class="d8-section-title"><span class="d8-badge${v('d3_action')?' done':''}">D3</span> Interim Containment Action (ICA)</div>
+          <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:7px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#6d4c00">
+            ⚡ Immediate actions to stop the defect reaching the customer or next operation — while the permanent fix is worked out.
+          </div>
+          <div class="fg">
+            <div class="fgrp full"><label class="flabel">Immediate containment action taken <span class="req">*</span></label>
+              <textarea class="fctl" id="d8-d3_action" rows="3" ${ro} placeholder="e.g. 100% inspection of all parts in stock · Quarantine affected batch · Stop machine pending investigation · Inform customer">${v('d3_action')}</textarea></div>
+            <div class="fgrp"><label class="flabel">Responsible Person</label>
+              <input class="fctl" id="d8-d3_responsible" value="${v('d3_responsible')}" ${ro} placeholder="e.g. QC Supervisor"></div>
+            <div class="fgrp"><label class="flabel">Target Completion Date</label>
+              <input class="fctl" id="d8-d3_target_date" type="date" value="${v('d3_target_date','').split('T')[0]}" ${ro}></div>
+            <div class="fgrp"><label class="flabel">Status</label>
+              <select class="fctl" id="d8-d3_status" ${dis}>
+                <option value="Open" ${sel('d3_status','Open')}>Open</option>
+                <option value="In Progress" ${sel('d3_status','In Progress')}>In Progress</option>
+                <option value="Completed" ${sel('d3_status','Completed')}>Completed</option>
+              </select></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D4: Root Cause -->
+      <div class="d8-panel" id="dp-d4">
+        <div class="d8-section">
+          <div class="d8-section-title"><span class="d8-badge${v('d4_root_cause')?' done':''}">D4</span> Root Cause Analysis</div>
+          <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:10px">🔍 5 Whys</div>
+          <div class="d8-why-chain" style="margin-bottom:20px">
+            ${[1,2,3,4,5].map(n=>`
+              <div class="d8-why-row">
+                <div class="d8-why-label">Why ${n}</div>
+                <input class="fctl d8-why-input" id="d8-d4_why${n}" value="${v('d4_why'+n)}" ${ro} placeholder="${n===1?'Why did the problem occur?':'Because…'}">
+              </div>
+            `).join('')}
+          </div>
+          <div class="fgrp" style="margin-bottom:20px">
+            <label class="flabel">✅ Verified Root Cause Statement <span class="req">*</span></label>
+            <textarea class="fctl" id="d8-d4_root_cause" rows="2" ${ro} placeholder="Summarize the single root cause confirmed by the 5 Whys analysis…">${v('d4_root_cause')}</textarea>
+          </div>
+          <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:10px">🐟 Ishikawa (Fishbone) — Contributing Factors</div>
+          <div class="fg3">
+            <div class="fgrp"><label class="flabel">👤 Man / People</label>
+              <textarea class="fctl" id="d8-d4_man" rows="3" ${ro} placeholder="Skill gaps, errors, fatigue, training…">${v('d4_man')}</textarea></div>
+            <div class="fgrp"><label class="flabel">⚙️ Machine / Equipment</label>
+              <textarea class="fctl" id="d8-d4_machine" rows="3" ${ro} placeholder="Tool wear, calibration, breakdown, fixture…">${v('d4_machine')}</textarea></div>
+            <div class="fgrp"><label class="flabel">📦 Material</label>
+              <textarea class="fctl" id="d8-d4_material" rows="3" ${ro} placeholder="Raw material defects, wrong grade, supplier…">${v('d4_material')}</textarea></div>
+            <div class="fgrp"><label class="flabel">📋 Method / Process</label>
+              <textarea class="fctl" id="d8-d4_method" rows="3" ${ro} placeholder="SOP deviation, wrong parameters, sequence error…">${v('d4_method')}</textarea></div>
+            <div class="fgrp"><label class="flabel">🌡️ Environment</label>
+              <textarea class="fctl" id="d8-d4_environment" rows="3" ${ro} placeholder="Temperature, vibration, contamination, humidity…">${v('d4_environment')}</textarea></div>
+            <div class="fgrp"><label class="flabel">📏 Measurement</label>
+              <textarea class="fctl" id="d8-d4_measurement" rows="3" ${ro} placeholder="Gauge error, inspection method, calibration…">${v('d4_measurement')}</textarea></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D5: Permanent Corrective Action -->
+      <div class="d8-panel" id="dp-d5">
+        <div class="d8-section">
+          <div class="d8-section-title"><span class="d8-badge${v('d5_action')?' done':''}">D5</span> Permanent Corrective Action (PCA)</div>
+          <div style="background:#e8f5e9;border:1px solid #a5d6a7;border-radius:7px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#1b5e20">
+            🎯 The long-term fix that eliminates the root cause — not just the symptom. <strong>Completing D5 will advance the NC to "Action Assigned" stage.</strong>
+          </div>
+          <div class="fg">
+            <div class="fgrp full"><label class="flabel">Permanent corrective action <span class="req">*</span></label>
+              <textarea class="fctl" id="d8-d5_action" rows="4" ${ro} placeholder="Describe the permanent fix — process parameter change, tooling change, design change, SOP update, poka-yoke, operator training with assessment…">${v('d5_action')}</textarea></div>
+            <div class="fgrp"><label class="flabel">Responsible Person</label>
+              <input class="fctl" id="d8-d5_responsible" value="${v('d5_responsible')}" ${ro} placeholder="e.g. Production Manager"></div>
+            <div class="fgrp"><label class="flabel">Target Completion Date</label>
+              <input class="fctl" id="d8-d5_target_date" type="date" value="${v('d5_target_date','').split('T')[0]}" ${ro}></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D6: Implement & Verify -->
+      <div class="d8-panel" id="dp-d6">
+        <div class="d8-section">
+          <div class="d8-section-title"><span class="d8-badge${v('d6_verification')?' done':''}">D6</span> Implementation &amp; Verification</div>
+          <div class="fg">
+            <div class="fgrp full"><label class="flabel">Implementation Steps Taken</label>
+              <textarea class="fctl" id="d8-d6_implementation" rows="3" ${ro} placeholder="Step-by-step actions taken to implement the corrective action…">${v('d6_implementation')}</textarea></div>
+            <div class="fgrp full"><label class="flabel">Verification Method</label>
+              <textarea class="fctl" id="d8-d6_verification" rows="3" ${ro} placeholder="How was effectiveness confirmed? — Trial run, first article inspection, SPC chart, customer approval, production data…">${v('d6_verification')}</textarea></div>
+            <div class="fgrp full"><label class="flabel">Results / Evidence</label>
+              <textarea class="fctl" id="d8-d6_results" rows="3" ${ro} placeholder="Before vs after NC%, sample size checked, measurement data, zero defects confirmed in next X batches…">${v('d6_results')}</textarea></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D7: Prevent Recurrence -->
+      <div class="d8-panel" id="dp-d7">
+        <div class="d8-section">
+          <div class="d8-section-title"><span class="d8-badge${v('d7_system_changes')?' done':''}">D7</span> Prevent Recurrence — Systemic Changes</div>
+          <div class="fg">
+            <div class="fgrp full"><label class="flabel">System / Process Changes</label>
+              <textarea class="fctl" id="d8-d7_system_changes" rows="4" ${ro} placeholder="SOP / WI updated (doc number)?&#10;Mistake-proofing (poka-yoke) added?&#10;FMEA updated?&#10;Operator training conducted?&#10;Similar operations / parts reviewed?">${v('d7_system_changes')}</textarea></div>
+            <div class="fgrp full"><label class="flabel">Control Plan Updates</label>
+              <textarea class="fctl" id="d8-d7_control_plan" rows="4" ${ro} placeholder="Inspection frequency changed?&#10;Control chart / SPC added?&#10;Gauge / measuring instrument added?&#10;In-process check added to router?">${v('d7_control_plan')}</textarea></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D8: Closure -->
+      <div class="d8-panel" id="dp-d8">
+        <div class="d8-section">
+          <div class="d8-section-title"><span class="d8-badge${v('d8_signed_off_by')?' done':''}">D8</span> Team Recognition &amp; Closure</div>
+          <div class="fg">
+            <div class="fgrp full"><label class="flabel">Lessons Learned</label>
+              <textarea class="fctl" id="d8-d8_lessons_learned" rows="3" ${ro} placeholder="Key takeaways for the organization — what can we learn from this NC to prevent similar problems elsewhere?">${v('d8_lessons_learned')}</textarea></div>
+            <div class="fgrp full"><label class="flabel">Team Recognition</label>
+              <textarea class="fctl" id="d8-d8_recognition" rows="2" ${ro} placeholder="Acknowledge the team's contributions to resolving this NC…">${v('d8_recognition')}</textarea></div>
+            <div class="fgrp"><label class="flabel">Signed Off By <span class="req">*</span></label>
+              <input class="fctl" id="d8-d8_signed_off_by" value="${v('d8_signed_off_by')}" ${ro} placeholder="QC Manager / Plant Head name"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      ${canEdit && !readonly ? `
+        <div class="btn-row" style="border-top:1px solid var(--border);padding-top:16px;margin-top:4px">
+          <button class="btn btn-outline" onclick="close8DModal()">Cancel</button>
+          <button class="btn btn-warn btn-sm" onclick="save8DReport(${ncId}, false)" style="font-size:13px;padding:9px 18px">💾 Save Draft</button>
+          <button class="btn btn-primary" onclick="save8DReport(${ncId}, true)">
+            💾 Save 8D Report${r.stage===2?' &amp; Assign Action':''}
+          </button>
+        </div>
+      ` : `
+        <div style="text-align:center;padding-top:12px;border-top:1px solid var(--border)">
+          <button class="btn btn-outline" onclick="close8DModal()">Close</button>
+        </div>
+      `}
+    `;
+  } catch (e) {
+    document.getElementById('eightd-modal-body').innerHTML = `<div class="empty">Error loading 8D data: ${e.message}</div>`;
+  }
+}
+
+function switch8DTab(tab) {
+  document.querySelectorAll('.d8-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.d8-panel').forEach(p => p.classList.remove('active'));
+  const btn = document.getElementById('d8tab-'+tab);
+  if (btn) btn.classList.add('active');
+  const panel = document.getElementById('dp-'+tab);
+  if (panel) panel.classList.add('active');
+}
+
+function close8DModal() {
+  document.getElementById('eightd-modal-overlay').classList.remove('open');
+}
+
+function collect8DFields() {
+  const keys = [
+    'd1_team_lead','d1_team_members','d1_champion',
+    'd2_what','d2_when','d2_where','d2_who','d2_how_many',
+    'd3_action','d3_responsible','d3_target_date','d3_status',
+    'd4_why1','d4_why2','d4_why3','d4_why4','d4_why5','d4_root_cause',
+    'd4_man','d4_machine','d4_material','d4_method','d4_environment','d4_measurement',
+    'd5_action','d5_responsible','d5_target_date',
+    'd6_implementation','d6_verification','d6_results',
+    'd7_system_changes','d7_control_plan',
+    'd8_lessons_learned','d8_recognition','d8_signed_off_by'
+  ];
+  const out = {};
+  keys.forEach(k => {
+    const el = document.getElementById('d8-'+k);
+    if (el) out[k] = el.value.trim() || null;
+  });
+  return out;
+}
+
+async function save8DReport(ncId, requireD5) {
+  const fields = collect8DFields();
+
+  if (requireD5 && !fields.d5_action) {
+    toast('⚠️ D5 Permanent Corrective Action is required to assign the action. Fill D5 or use Save Draft.', 'warn');
+    switch8DTab('d5');
+    document.getElementById('d8-d5_action').focus();
+    return;
+  }
+
+  try {
+    await put('/api/ncrs/' + ncId + '/8d', fields);
+    if (fields.d5_action && current8dStage === 2) {
+      toast('✅ 8D saved — NC advanced to Action Assigned', 'ok');
+      addEmailLog(`⚙️ 8D Report completed for NC #${ncId} — Corrective action assigned: "${fields.d5_action.substring(0,60)}…"`);
+    } else {
+      toast('💾 8D draft saved', 'ok');
+    }
+    close8DModal();
+    loadTracker();
+  } catch (e) { toast('❌ ' + e.message, 'err'); }
+}
+
+// ═══════════════════════════════════════
 // INIT
 // ═══════════════════════════════════════
 document.addEventListener('DOMContentLoaded', async () => {
@@ -1358,6 +1693,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('d-to').value   = getToday();
   document.getElementById('modal-overlay').addEventListener('click', e => {
     if (e.target === document.getElementById('modal-overlay')) closeModal();
+  });
+  document.getElementById('eightd-modal-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('eightd-modal-overlay')) close8DModal();
   });
 
   // Health check

@@ -116,6 +116,58 @@ async function initDB() {
       )
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS nc_8d (
+        id                  SERIAL PRIMARY KEY,
+        nc_id               INTEGER UNIQUE NOT NULL REFERENCES nc_records(id) ON DELETE CASCADE,
+        -- D1: Team Formation
+        d1_team_lead        VARCHAR(200),
+        d1_team_members     TEXT,
+        d1_champion         VARCHAR(200),
+        -- D2: Problem Description (5W2H)
+        d2_what             TEXT,
+        d2_when             TEXT,
+        d2_where            TEXT,
+        d2_who              TEXT,
+        d2_how_many         TEXT,
+        -- D3: Interim Containment Action
+        d3_action           TEXT,
+        d3_responsible      VARCHAR(200),
+        d3_target_date      DATE,
+        d3_status           VARCHAR(50) DEFAULT 'Open',
+        -- D4: Root Cause Analysis (5 Whys + Ishikawa)
+        d4_why1             TEXT,
+        d4_why2             TEXT,
+        d4_why3             TEXT,
+        d4_why4             TEXT,
+        d4_why5             TEXT,
+        d4_root_cause       TEXT,
+        d4_man              TEXT,
+        d4_machine          TEXT,
+        d4_material         TEXT,
+        d4_method           TEXT,
+        d4_environment      TEXT,
+        d4_measurement      TEXT,
+        -- D5: Permanent Corrective Action
+        d5_action           TEXT,
+        d5_responsible      VARCHAR(200),
+        d5_target_date      DATE,
+        -- D6: Implement & Verify
+        d6_implementation   TEXT,
+        d6_verification     TEXT,
+        d6_results          TEXT,
+        -- D7: Prevent Recurrence
+        d7_system_changes   TEXT,
+        d7_control_plan     TEXT,
+        -- D8: Team Recognition & Closure
+        d8_lessons_learned  TEXT,
+        d8_recognition      TEXT,
+        d8_signed_off_by    VARCHAR(200),
+        created_at          TIMESTAMP DEFAULT NOW(),
+        updated_at          TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
     await client.query('COMMIT');
     console.log('✅ Database schema ready');
   } catch (err) {

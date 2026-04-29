@@ -307,6 +307,73 @@ app.put('/api/ncrs/:id/assign', authenticate, requireRole('prod_manager'), async
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ─────────────────────────────────────────────────────────
+// 8D REPORT
+// ─────────────────────────────────────────────────────────
+app.get('/api/ncrs/:id/8d', authenticate, async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM nc_8d WHERE nc_id=$1', [req.params.id]);
+    res.json(rows[0] || null);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.put('/api/ncrs/:id/8d', authenticate, async (req, res) => {
+  const ncId = parseInt(req.params.id);
+  const fields = req.body;
+
+  // Whitelist of allowed columns
+  const allowed = [
+    'd1_team_lead','d1_team_members','d1_champion',
+    'd2_what','d2_when','d2_where','d2_who','d2_how_many',
+    'd3_action','d3_responsible','d3_target_date','d3_status',
+    'd4_why1','d4_why2','d4_why3','d4_why4','d4_why5','d4_root_cause',
+    'd4_man','d4_machine','d4_material','d4_method','d4_environment','d4_measurement',
+    'd5_action','d5_responsible','d5_target_date',
+    'd6_implementation','d6_verification','d6_results',
+    'd7_system_changes','d7_control_plan',
+    'd8_lessons_learned','d8_recognition','d8_signed_off_by'
+  ];
+  const cols = allowed.filter(c => c in fields);
+  const vals = cols.map(c => fields[c] || null);
+
+  if (!cols.length) return res.status(400).json({ error: 'No valid 8D fields provided' });
+
+  try {
+    // Verify NC exists and get current stage
+    const { rows: nc } = await pool.query('SELECT id, stage FROM nc_records WHERE id=$1', [ncId]);
+    if (!nc.length) return res.status(404).json({ error: 'NC not found' });
+
+    // Upsert 8D record
+    const insertCols = ['nc_id', ...cols];
+    const insertParams = [ncId, ...vals];
+    const updateSet = cols.map((c, i) => `${c}=$${i + 2}`).join(', ');
+
+    const { rows } = await pool.query(`
+      INSERT INTO nc_8d (${insertCols.join(',')}, updated_at)
+      VALUES (${insertCols.map((_, i) => '$' + (i + 1)).join(',')}, NOW())
+      ON CONFLICT (nc_id) DO UPDATE SET ${updateSet}, updated_at=NOW()
+      RETURNING *
+    `, insertParams);
+
+    // If D5 corrective action is provided, sync to nc_records and advance stage if needed
+    if (fields.d5_action) {
+      if (nc[0].stage === 2) {
+        await pool.query(
+          `UPDATE nc_records SET status='Action Assigned', stage=3, corrective_action=$1, assigned_at=NOW() WHERE id=$2`,
+          [fields.d5_action, ncId]
+        );
+      } else {
+        await pool.query(
+          `UPDATE nc_records SET corrective_action=$1 WHERE id=$2`,
+          [fields.d5_action, ncId]
+        );
+      }
+    }
+
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.put('/api/ncrs/:id/close', authenticate, requireRole('qc_approver', 'qc_manager'), async (req, res) => {
   try {
     const { rows } = await pool.query(
