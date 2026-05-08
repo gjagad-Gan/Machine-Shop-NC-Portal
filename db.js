@@ -168,6 +168,21 @@ async function initDB() {
       )
     `);
 
+    // ── Attachments for 8D corrective action documents ─────────────────
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS nc_attachments (
+        id            SERIAL PRIMARY KEY,
+        nc_id         INTEGER NOT NULL REFERENCES nc_records(id) ON DELETE CASCADE,
+        filename      VARCHAR(255) NOT NULL,
+        mimetype      VARCHAR(100) NOT NULL DEFAULT 'application/octet-stream',
+        file_size     INTEGER,
+        file_data     TEXT NOT NULL,
+        uploaded_by   VARCHAR(100),
+        uploaded_at   TIMESTAMP DEFAULT NOW()
+      )
+    `);
+    // ─────────────────────────────────────────────────────────────────────
+
     await client.query('COMMIT');
     console.log('✅ Database schema ready');
   } catch (err) {

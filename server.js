@@ -12,7 +12,7 @@ const PORT       = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'isc-nc-dev-secret-2024';
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '15mb' })); // raised for base64 file uploads
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ─────────────────────────────────────────────────────────
@@ -303,6 +303,54 @@ app.put('/api/ncrs/:id/assign', authenticate, requireRole('prod_manager'), async
       `UPDATE nc_records SET status='Action Assigned',stage=3,corrective_action=$1,assigned_at=NOW() WHERE id=$2 RETURNING *`,
       [corrective_action, req.params.id]
     );
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ─────────────────────────────────────────────────────────
+// ATTACHMENTS  (8D corrective action supporting documents)
+// ─────────────────────────────────────────────────────────
+
+// Upload a file (sent as base64 JSON)
+app.post('/api/ncrs/:id/attachments', authenticate, async (req, res) => {
+  const { filename, mimetype, file_size, file_data } = req.body;
+  if (!filename || !file_data)
+    return res.status(400).json({ error: 'filename and file_data are required' });
+  if (file_size && file_size > 10 * 1024 * 1024)
+    return res.status(400).json({ error: 'File too large — max 10 MB' });
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO nc_attachments (nc_id, filename, mimetype, file_size, file_data, uploaded_by)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       RETURNING id, nc_id, filename, mimetype, file_size, uploaded_by, uploaded_at`,
+      [req.params.id, filename,
+       mimetype || 'application/octet-stream',
+       file_size || null, file_data,
+       req.user.full_name || req.user.username]
+    );
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// List attachments for an NC (metadata only — no file_data)
+app.get('/api/ncrs/:id/attachments', authenticate, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, nc_id, filename, mimetype, file_size, uploaded_by, uploaded_at
+       FROM nc_attachments WHERE nc_id=$1 ORDER BY uploaded_at`,
+      [req.params.id]
+    );
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Download one attachment (returns base64 + metadata)
+app.get('/api/attachments/:id', authenticate, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      'SELECT * FROM nc_attachments WHERE id=$1', [req.params.id]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Attachment not found' });
     res.json(rows[0]);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
